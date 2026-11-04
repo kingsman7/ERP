@@ -50,6 +50,7 @@ describe('InvoiceModal', () => {
     const text = fixture.nativeElement.textContent;
 
     expect(text).toContain('FAC-0001');
+    expect(text).not.toContain('price1');
     expect(text).toContain('Tasa BCV: Bs. 36.50 / USD');
     expect(text).toContain('EFECTIVO USD');
     expect(text).toContain('IVA (16%)');

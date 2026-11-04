@@ -2037,8 +2037,9 @@ export default class SalesPosComponent {
       }
     }
 
-    // Regla SENIAT: El cálculo del 3% solo se aplica sobre la porción pagada en divisas
-    const igtfBase = Number(Math.min(baseSale, divisasPaidUsd).toFixed(2));
+    // Regla SENIAT: 3% IGTF solo si el emisor es contribuyente especial y hay pago en divisas
+    const isSpecialTaxpayer = this.stateService.companyProfile().isSpecialTaxpayer;
+    const igtfBase = isSpecialTaxpayer ? Number(Math.min(baseSale, divisasPaidUsd).toFixed(2)) : 0;
     const igtfAmount = Number((igtfBase * 0.03).toFixed(2));
     const appliesIgtf = igtfAmount > 0;
 
@@ -2456,14 +2457,7 @@ export default class SalesPosComponent {
   toggleCompanyFiscalSpecial() {
     const current = this.stateService.companyProfile();
     const updated = !current.isSpecialTaxpayer;
-    this.stateService.updateCompanyProfile({ isSpecialTaxpayer: updated });
-    this.stateService.notify(
-      'info',
-      'Régimen Fiscal Actualizado',
-      updated 
-        ? 'Empresa configurada como Sujeto Pasivo Especial (Agente de Percepción IGTF 3%).'
-        : 'Empresa configurada como Contribuyente Ordinario (No percibe IGTF).'
-    );
+    this.stateService.updateCompanyProfile({ isSpecialTaxpayer: updated }).subscribe();
   }
 
   applyCustomerCreditToPayment() {

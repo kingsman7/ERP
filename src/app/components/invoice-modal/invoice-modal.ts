@@ -46,15 +46,15 @@ type InvoiceWithWithholdings = Invoice & {
           </div>
 
           <!-- Printable Document Container -->
-          <div class="p-8 overflow-y-auto space-y-6 text-slate-800 text-xs sm:text-sm print:p-0 print:m-0 print-document" id="printable-invoice">
+          <div class="p-5 sm:p-8 overflow-y-auto space-y-3 sm:space-y-6 text-slate-800 text-xs sm:text-sm print:p-0 print:m-0 print:space-y-2 print-document invoice-half-letter" id="printable-invoice">
             
             <!-- Document Header -->
-            <div class="flex justify-between items-start border-b border-slate-200 pb-5">
+            <div class="flex justify-between items-start gap-3 border-b border-slate-200 pb-3 print:pb-2">
               <div>
                 <div class="flex items-center space-x-2">
-                  <span class="font-bold text-lg text-slate-900 tracking-tight">{{ stateService.companyProfile().legalName }}</span>
+                  <span class="font-bold text-base sm:text-lg text-slate-900 tracking-tight print:text-sm">{{ stateService.companyProfile().legalName }}</span>
                 </div>
-                <p class="text-xs text-slate-600 font-semibold mt-1">
+                <p class="text-xs text-slate-600 font-semibold mt-1 print:text-[9px] print:mt-0.5">
                   RIF: {{ stateService.companyProfile().taxId }} • 
                   @if (stateService.companyProfile().isSpecialTaxpayer) {
                     <span class="text-indigo-700 font-bold">Sujeto Pasivo Especial (Agente de Percepción IGTF)</span>
@@ -62,31 +62,21 @@ type InvoiceWithWithholdings = Invoice & {
                     <span class="text-slate-600">Contribuyente Ordinario</span>
                   }
                 </p>
-                <p class="text-xs text-slate-500">{{ stateService.companyProfile().address }}</p>
-                <p class="text-xs text-slate-500">{{ stateService.companyProfile().email }} • {{ stateService.companyProfile().phone }}</p>
+                <p class="text-xs text-slate-500 print:text-[9px]">{{ stateService.companyProfile().address }}</p>
+                <p class="text-xs text-slate-500 print:text-[9px]">{{ stateService.companyProfile().email }} • {{ stateService.companyProfile().phone }}</p>
               </div>
 
-              <div class="text-right border border-slate-200 bg-slate-50/80 p-3 rounded-xl min-w-[210px]">
-                <div class="flex justify-end space-x-1.5 mb-1">
-                  <!-- <span class="inline-block px-2 py-0.5 text-[10px] font-bold rounded bg-slate-900 text-white uppercase tracking-wider">
-                    {{ inv.type.replace('_', ' ') }}
-                  </span> -->
-                  @if (inv.priceLevelApplied) {
-                    <span class="inline-block px-1.5 py-0.5 text-[10px] font-bold rounded bg-indigo-100 text-indigo-800 uppercase font-mono">
-                      {{ inv.priceLevelApplied }}
-                    </span>
-                  }
-                </div>
-                <p class="font-mono text-base font-bold text-slate-900">{{ inv.invoiceNumber }}</p>
-                <p class="text-[11px] text-slate-500">Fecha de Emisión: {{ inv.date | date: 'dd-MM-yyyy HH:mm' }}</p>
+              <div class="text-right border border-slate-200 bg-slate-50/80 p-3 rounded-xl min-w-[180px] print:min-w-0 print:p-1.5 print:rounded-none print:bg-transparent">
+                <p class="font-mono text-base font-bold text-slate-900 print:text-sm">{{ inv.invoiceNumber }}</p>
+                <p class="text-[11px] text-slate-500 print:text-[9px]">Fecha de Emisión: {{ inv.date | date: 'dd-MM-yyyy HH:mm' }}</p>
                 @if (inv.quoteOriginNumber) {
-                  <p class="text-[11px] text-emerald-700 font-medium mt-0.5">Ref. Cotización: {{ inv.quoteOriginNumber }}</p>
+                  <p class="text-[11px] text-emerald-700 font-medium mt-0.5 print:text-[9px]">Ref. Cotización: {{ inv.quoteOriginNumber }}</p>
                 }
               </div>
             </div>
 
             <!-- Client Info Grid & Exchange Rate Stamp -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs print:grid-cols-3 print:gap-2 print:p-2 print:rounded-none">
               <div>
                 <span class="font-bold text-slate-400 uppercase tracking-wider block text-[10px] mb-0.5">Receptor / Cliente</span>
                 <p class="font-semibold text-slate-900 text-sm">{{ inv.customerName }}</p>
@@ -111,30 +101,30 @@ type InvoiceWithWithholdings = Invoice & {
             </div>
 
             <!-- Items Table -->
-            <table class="w-full text-left text-xs border-collapse">
+            <table class="w-full text-left text-xs border-collapse print:text-[9px]">
               <thead>
-                <tr class="border-b-2 border-slate-200 text-slate-500 uppercase font-semibold text-[11px]">
-                  <th class="py-2">SKU</th>
-                  <th class="py-2">Descripción</th>
-                  <th class="py-2 text-center">Cant.</th>
-                  <th class="py-2 text-right">P. Unit (Bs.)</th>
-                  <th class="py-2 text-center">Alícuota</th>
-                  <th class="py-2 text-right">Subtotal (Bs.)</th>
+                <tr class="border-b-2 border-slate-200 text-slate-500 uppercase font-semibold text-[11px] print:text-[8px]">
+                  <th class="py-2 print:py-1">SKU</th>
+                  <th class="py-2 print:py-1">Descripción</th>
+                  <th class="py-2 text-center print:py-1">Cant.</th>
+                  <th class="py-2 text-right print:py-1">P. Unit (Bs.)</th>
+                  <th class="py-2 text-center print:py-1">Alícuota</th>
+                  <th class="py-2 text-right print:py-1">Subtotal (Bs.)</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
                 @for (item of inv.items; track item.productId) {
                   <tr>
-                    <td class="py-2 font-mono text-slate-500 text-[11px]">{{ item.sku }}</td>
-                    <td class="py-2 font-medium text-slate-900">
+                    <td class="py-2 print:py-0.5 font-mono text-slate-500 text-[11px]">{{ item.sku }}</td>
+                    <td class="py-2 print:py-0.5 font-medium text-slate-900">
                       {{ item.name }}
                       @if (item.discountPercent > 0) {
                         <span class="text-[10px] text-emerald-600 font-mono ml-1">(-{{ item.discountPercent }}%)</span>
                       }
                     </td>
-                    <td class="py-2 text-center">{{ item.quantity }} {{ item.unit }}</td>
-                    <td class="py-2 text-right font-mono">Bs. {{ amountBs(inv, item.unitPrice) | number:'1.2-2' }}</td>
-                    <td class="py-2 text-center">
+                    <td class="py-2 print:py-0.5 text-center">{{ item.quantity }} {{ item.unit }}</td>
+                    <td class="py-2 print:py-0.5 text-right font-mono">Bs. {{ amountBs(inv, item.unitPrice) | number:'1.2-2' }}</td>
+                    <td class="py-2 print:py-0.5 text-center">
                       @if (item.isTaxExempt || item.taxRate === 0) {
                         <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px]">
                           (E) Exento
@@ -145,14 +135,14 @@ type InvoiceWithWithholdings = Invoice & {
                         </span>
                       }
                     </td>
-                    <td class="py-2 text-right font-mono font-medium text-slate-900">Bs. {{ amountBs(inv, item.subtotal) | number:'1.2-2' }}</td>
+                    <td class="py-2 print:py-0.5 text-right font-mono font-medium text-slate-900">Bs. {{ amountBs(inv, item.subtotal) | number:'1.2-2' }}</td>
                   </tr>
                 }
               </tbody>
             </table>
 
             <!-- Tax Breakdown, Payment & Mathematical Multimoneda Totals -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-200 pt-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-200 pt-4 print:grid-cols-2 print:gap-2 print:pt-2">
               
               <!-- Payment methods used & IGTF declaration -->
               <div class="space-y-2.5">
@@ -189,7 +179,7 @@ type InvoiceWithWithholdings = Invoice & {
                       @if (inv.cashChangeDue !== undefined && inv.cashChangeDue !== null && inv.cashChangeDue > 0) {
                         <div class="flex items-center justify-between text-emerald-800 bg-emerald-50 px-2 py-1.5 rounded-lg border border-emerald-200">
                           <span class="font-bold flex items-center space-x-1">
-                            <mat-icon class="text-xs text-emerald-600">price_check</mat-icon>
+                            <mat-icon class="text-xs text-emerald-600 print:hidden">price_check</mat-icon>
                             <span>Cambio / Vuelto:</span>
                           </span>
                           <div class="text-right font-mono">
@@ -211,7 +201,7 @@ type InvoiceWithWithholdings = Invoice & {
                       @if (inv.retainedChangeAsCustomerCredit && inv.retainedChangeAsCustomerCredit > 0) {
                         <div class="flex items-center justify-between text-indigo-900 bg-indigo-50 px-2 py-1.5 rounded-lg border border-indigo-200 mt-1">
                           <span class="font-bold flex items-center space-x-1">
-                            <mat-icon class="text-xs text-indigo-600">account_balance_wallet</mat-icon>
+                            <mat-icon class="text-xs text-indigo-600 print:hidden">account_balance_wallet</mat-icon>
                             <span>Guardado en Saldo a Favor:</span>
                           </span>
                           <div class="text-right font-mono">
@@ -233,7 +223,7 @@ type InvoiceWithWithholdings = Invoice & {
                 @if (inv.taxDetails && inv.taxDetails.appliesIgtf && (inv.taxDetails.igtfAmount || 0) > 0) {
                   <div class="p-2.5 bg-indigo-50/80 border border-indigo-200 rounded-xl text-[11px] text-indigo-950 space-y-0.5">
                     <p class="font-bold flex items-center space-x-1 text-indigo-900">
-                      <mat-icon class="text-sm text-indigo-600">account_balance</mat-icon>
+                      <mat-icon class="text-sm text-indigo-600 print:hidden">account_balance</mat-icon>
                       <span>Percepción IGTF 3.00% (SENIAT - Pago en Moneda Extranjera)</span>
                     </p>
                     <p class="text-[10px] text-indigo-700">
@@ -242,7 +232,7 @@ type InvoiceWithWithholdings = Invoice & {
                   </div>
                 } @else {
                   <div class="p-2 bg-slate-50 border border-slate-200/70 rounded-xl text-[10px] text-slate-600 flex items-center space-x-1.5">
-                    <mat-icon class="text-xs text-emerald-600">verified</mat-icon>
+                    <mat-icon class="text-xs text-emerald-600 print:hidden">verified</mat-icon>
                     <span><strong>Exento de IGTF (0.00%):</strong> Operación cancelada en Bolívares / Medios Electrónicos Nacionales según normativa SENIAT.</span>
                   </div>
                 }

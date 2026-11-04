@@ -598,14 +598,17 @@ export class ErpStateService {
   }
 
   updateCompanyProfile(updated: Partial<CompanyFiscalProfile>): Observable<CompanyFiscalProfile> {
-    return this.apiService.updateFiscalProfile(updated).pipe(
+    const previous = this.companyProfile();
+    const merged = { ...previous, ...updated };
+    this.companyProfile.set(merged);
+    return this.apiService.updateFiscalProfile(merged).pipe(
       tap({
         next: () => {
-          this.companyProfile.update(prev => ({ ...prev, ...updated }));
           this.notify('success', 'Perfil Fiscal Actualizado', 'El perfil fiscal de la empresa ha sido actualizado correctamente.');
           this.saveState();
         },
         error: (err) => {
+          this.companyProfile.set(previous);
           const message = this.extractApiErrorMessage(err, 'Ocurrió un error al actualizar el perfil fiscal de la empresa.');
           this.notify('error', 'Error al Actualizar Perfil Fiscal', message);
         }
@@ -2547,9 +2550,6 @@ export class ErpStateService {
     if ((method === 'EFECTIVO' || method === 'TRANSFERENCIA' || method === 'CREDITO' || method === 'SALDO_A_FAVOR') && currency === 'VES') {
       return true;
     }
-    if ((method === 'EFECTIVO' || method === 'TRANSFERENCIA' || method === 'CREDITO') && !currency) {
-      return true;
-    }
     return false;
   }
 
@@ -2561,7 +2561,7 @@ export class ErpStateService {
     if (method === 'EFECTIVO_USD' || method === 'EFECTIVO_EUR' || method === 'ZELLE' || method === 'CRIPTO') {
       return true;
     }
-    if ((method === 'EFECTIVO' || method === 'TRANSFERENCIA' || method === 'SALDO_A_FAVOR') && (currency === 'USD' || currency === 'EUR' || !currency)) {
+    if ((method === 'EFECTIVO' || method === 'TRANSFERENCIA') && (currency === 'USD' || currency === 'EUR')) {
       return true;
     }
     return false;
