@@ -340,6 +340,13 @@ import { forkJoin, switchMap } from 'rxjs';
                   <td class="py-3 px-4 text-right">
                     <div class="flex items-center justify-end space-x-1.5">
                       <button 
+                        (click)="openEditProductModal(prod)"
+                        title="Editar ficha del producto"
+                        class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 transition-colors text-xs font-semibold inline-flex items-center space-x-1 cursor-pointer">
+                        <mat-icon class="text-xs">edit</mat-icon>
+                        <span>Editar</span>
+                      </button>
+                      <button 
                         (click)="openPricesModal(prod)"
                         title="Configurar 5 Precios e Impuesto"
                         class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition-colors text-xs font-semibold inline-flex items-center space-x-1 cursor-pointer">
@@ -542,6 +549,97 @@ import { forkJoin, switchMap } from 'rxjs';
 
             </form>
 
+          </div>
+        </div>
+      }
+
+      @if (selectedProductForEdit(); as prod) {
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            <div class="px-6 py-4 bg-sky-900 text-white flex items-center justify-between sticky top-0 z-10">
+              <div class="flex items-center space-x-2">
+                <mat-icon class="text-sky-300">edit</mat-icon>
+                <div>
+                  <h3 class="font-semibold text-sm">Editar ficha del producto</h3>
+                  <p class="text-[11px] text-sky-200">{{ prod.sku }} - {{ prod.name }}</p>
+                </div>
+              </div>
+              <button type="button" (click)="selectedProductForEdit.set(null)" title="Cerrar" class="text-sky-200 hover:text-white cursor-pointer">
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+
+            <form [formGroup]="editProductForm" (ngSubmit)="submitEditProduct()" class="p-6 space-y-4 text-xs">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="edit-product-sku" class="block font-semibold text-slate-700 mb-1">SKU / Código *</label>
+                  <input id="edit-product-sku" type="text" formControlName="sku" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono uppercase" />
+                </div>
+                <div>
+                  <label for="edit-product-barcode" class="block font-semibold text-slate-700 mb-1">Código de barras</label>
+                  <input id="edit-product-barcode" type="text" formControlName="barcode" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono" />
+                </div>
+              </div>
+
+              <div>
+                <label for="edit-product-name" class="block font-semibold text-slate-700 mb-1">Nombre / Descripción *</label>
+                <input id="edit-product-name" type="text" formControlName="name" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl" />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label for="edit-product-type" class="block font-semibold text-slate-700 mb-1">Tipo *</label>
+                  <select id="edit-product-type" formControlName="itemType" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    <option value="GOODS">Mercancía física</option>
+                    <option value="SERVICE">Servicio</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="edit-product-unit" class="block font-semibold text-slate-700 mb-1">Unidad *</label>
+                  <select id="edit-product-unit" formControlName="unit" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    <option value="UND">UND - Unidad</option>
+                    <option value="KG">KG - Kilogramo</option>
+                    <option value="LT">LT - Litro</option>
+                    <option value="CJ">CJ - Caja</option>
+                    <option value="MT">MT - Metro</option>
+                    <option value="PQ">PQ - Paquete</option>
+                    <option value="HRA">HRA - Hora</option>
+                    <option value="SRV">SRV - Servicio</option>
+                    <option value="GLB">GLB - Global</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="edit-product-cost" class="block font-semibold text-slate-700 mb-1">Costo promedio ($)</label>
+                  <input id="edit-product-cost" type="number" min="0" step="0.01" formControlName="costPrice" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono" />
+                </div>
+              </div>
+
+              <div>
+                <span class="block font-semibold text-slate-700 mb-2">Categorías *</span>
+                <div class="flex flex-wrap gap-1.5">
+                  @for (category of categories(); track category) {
+                    <button type="button" (click)="toggleEditProductCategory(category)"
+                      [class]="selectedEditProductCategories().includes(category) ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'"
+                      class="px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer">
+                      {{ category }}
+                    </button>
+                  }
+                </div>
+                @if (selectedEditProductCategories().length === 0) {
+                  <p class="mt-1 text-[11px] text-rose-600">Seleccione al menos una categoría.</p>
+                }
+              </div>
+
+              <div>
+                <label for="edit-product-min-stock" class="block font-semibold text-slate-700 mb-1">Stock mínimo</label>
+                <input id="edit-product-min-stock" type="number" min="0" formControlName="minStock" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono" />
+              </div>
+
+              <div class="flex items-center justify-end space-x-2 pt-3 border-t border-slate-100">
+                <button type="button" (click)="selectedProductForEdit.set(null)" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium cursor-pointer">Cancelar</button>
+                <button type="submit" [disabled]="editProductForm.invalid || selectedEditProductCategories().length === 0" class="px-4 py-2 bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white rounded-xl font-medium cursor-pointer">Guardar cambios</button>
+              </div>
+            </form>
           </div>
         </div>
       }
@@ -1400,7 +1498,9 @@ export default class InventoryComponent {
   showWarehouseCrudModal = signal<boolean>(false);
   
   selectedProductForPrices = signal<Product | null>(null);
+  selectedProductForEdit = signal<Product | null>(null);
   selectedNewProductCategories = signal<string[]>([]);
+  selectedEditProductCategories = signal<string[]>([]);
   quickAddCategoryName = signal<string>('');
 
   editingCategoryId = signal<string | null>(null);
@@ -1509,6 +1609,16 @@ export default class InventoryComponent {
     price4: new FormControl(0, [Validators.required, Validators.min(0.01)]),
     price5: new FormControl(0, [Validators.required, Validators.min(0.01)]),
     isTaxExempt: new FormControl(false)
+  });
+
+  editProductForm = new FormGroup({
+    sku: new FormControl('', [Validators.required, Validators.maxLength(100)]),
+    barcode: new FormControl(''),
+    name: new FormControl('', [Validators.required, Validators.maxLength(255)]),
+    itemType: new FormControl<'GOODS' | 'SERVICE'>('GOODS', [Validators.required]),
+    unit: new FormControl<Product['unit']>('UND', [Validators.required]),
+    costPrice: new FormControl(0, [Validators.required, Validators.min(0)]),
+    minStock: new FormControl(0, [Validators.required, Validators.min(0)])
   });
 
   // New Product Form
@@ -1779,6 +1889,52 @@ export default class InventoryComponent {
       const entry = p.stockByWarehouse?.find(s => s.warehouseId === whId);
       return entry && entry.quantity > 0;
     }).length;
+  }
+
+  openEditProductModal(product: Product) {
+    this.selectedProductForEdit.set(product);
+    this.selectedEditProductCategories.set(
+      product.categories?.length ? [...product.categories] : [product.category]
+    );
+    this.editProductForm.reset({
+      sku: product.sku,
+      barcode: product.barcode || '',
+      name: product.name,
+      itemType: product.itemType || 'GOODS',
+      unit: product.unit,
+      costPrice: Number(product.costPrice || 0),
+      minStock: Number(product.minStock || 0)
+    });
+  }
+
+  toggleEditProductCategory(category: string) {
+    this.selectedEditProductCategories.update(current => current.includes(category)
+      ? current.filter(item => item !== category)
+      : [...current, category]);
+  }
+
+  submitEditProduct() {
+    const product = this.selectedProductForEdit();
+    if (!product || this.editProductForm.invalid) return;
+    if (this.selectedEditProductCategories().length === 0) {
+      this.stateService.notify('warning', 'Categoría obligatoria', 'Seleccione al menos una categoría para el producto.');
+      return;
+    }
+
+    const value = this.editProductForm.getRawValue();
+    const categories = this.selectedEditProductCategories();
+    const result = this.stateService.updateProduct(product.id, {
+      sku: (value.sku ?? '').trim().toUpperCase(),
+      barcode: (value.barcode ?? '').trim(),
+      name: (value.name ?? '').trim(),
+      itemType: value.itemType ?? 'GOODS',
+      unit: value.unit ?? 'UND',
+      costPrice: Number(value.costPrice),
+      minStock: Number(value.minStock),
+      category: categories[0],
+      categories
+    });
+    if (result.success) this.selectedProductForEdit.set(null);
   }
 
   // ==========================================
