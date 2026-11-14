@@ -280,15 +280,15 @@ export interface SplitPaymentLine {
                 <button 
                   type="button"
                   (click)="addToCart(product)"
-                  [title]="product.itemType !== 'SERVICE' && whStock <= 0 ? 'Sin stock en ' + selectedWarehouseName() : 'Agregar ' + product.name"
+                  [title]="product.itemType !== 'SERVICE' && product.unit !== 'PCT' && whStock <= 0 ? 'Sin stock en ' + selectedWarehouseName() : 'Agregar ' + product.name"
                   class="min-h-11 text-left bg-white p-3 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
-                  [class]="product.itemType !== 'SERVICE' && whStock <= 0 ? 'border-rose-200 bg-rose-50/20 opacity-80 hover:border-rose-400' : 'border-slate-200/80 hover:border-emerald-500/60 hover:shadow-md'">
+                  [class]="product.itemType !== 'SERVICE' && product.unit !== 'PCT' && whStock <= 0 ? 'border-rose-200 bg-rose-50/20 opacity-80 hover:border-rose-400' : 'border-slate-200/80 hover:border-emerald-500/60 hover:shadow-md'">
                   
                   <div class="w-full">
                     <div class="flex items-start justify-between">
                       <div class="flex items-center space-x-1">
                         <span class="text-[10px] font-mono font-semibold text-slate-400 group-hover:text-emerald-600">{{ product.sku }}</span>
-                        @if (product.itemType === 'SERVICE') {
+                        @if (product.itemType === 'SERVICE' || product.unit === 'PCT') {
                           <span class="text-[9px] px-1 py-0.2 rounded font-bold bg-violet-100 text-violet-800">SERVICIO</span>
                         }
                       </div>
@@ -309,16 +309,22 @@ export interface SplitPaymentLine {
                       <span class="text-[10px] text-slate-400 block font-medium">
                         {{ selectedPriceTierLabel() }}
                       </span>
-                      <span class="text-sm font-mono font-bold text-slate-900">
-                        \${{ getAppliedProductPrice(product) | number:'1.2-2' }}
-                      </span>
-                      <span class="text-[10px] font-mono text-emerald-700 block">
-                        Bs. {{ (getAppliedProductPrice(product) * stateService.bcvState().usdRate) | number:'1.2-2' }}
-                      </span>
+                      @if (product.unit === 'PCT') {
+                        <span class="text-sm font-mono font-bold text-slate-900">
+                          {{ getAppliedProductPrice(product) | number:'1.2-2' }}% de base imponible
+                        </span>
+                      } @else {
+                        <span class="text-sm font-mono font-bold text-slate-900">
+                          \${{ getAppliedProductPrice(product) | number:'1.2-2' }}
+                        </span>
+                        <span class="text-[10px] font-mono text-emerald-700 block">
+                          Bs. {{ (getAppliedProductPrice(product) * stateService.bcvState().usdRate) | number:'1.2-2' }}
+                        </span>
+                      }
                     </div>
 
                     <div class="text-right">
-                      @if (product.itemType === 'SERVICE') {
+                      @if (product.itemType === 'SERVICE' || product.unit === 'PCT') {
                         <span class="text-[10px] font-mono font-semibold block text-violet-700 bg-violet-50 px-1 rounded">
                           {{ product.unit }} (Servicio)
                         </span>
@@ -336,8 +342,8 @@ export interface SplitPaymentLine {
                       }
                       <span 
                         class="p-1 rounded-lg transition-colors inline-flex items-center justify-center mt-1"
-                        [class]="product.itemType !== 'SERVICE' && whStock <= 0 ? 'bg-rose-100 text-rose-700 group-hover:bg-rose-600 group-hover:text-white' : 'bg-emerald-50 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white'">
-                        <mat-icon class="text-base">{{ product.itemType !== 'SERVICE' && whStock <= 0 ? 'block' : 'add_shopping_cart' }}</mat-icon>
+                        [class]="product.itemType !== 'SERVICE' && product.unit !== 'PCT' && whStock <= 0 ? 'bg-rose-100 text-rose-700 group-hover:bg-rose-600 group-hover:text-white' : 'bg-emerald-50 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white'">
+                        <mat-icon class="text-base">{{ product.itemType !== 'SERVICE' && product.unit !== 'PCT' && whStock <= 0 ? 'block' : 'add_shopping_cart' }}</mat-icon>
                       </span>
                     </div>
                   </div>
@@ -510,7 +516,7 @@ export interface SplitPaymentLine {
                       <div class="min-w-0 flex-1">
                         <div class="flex items-center space-x-1.5 flex-wrap gap-y-0.5">
                           <span class="text-xs font-bold text-slate-900 leading-snug">{{ item.product.name }}</span>
-                          @if (item.product.itemType === 'SERVICE') {
+                          @if (item.product.itemType === 'SERVICE' || item.product.unit === 'PCT') {
                             <span class="text-[9px] bg-violet-100 text-violet-800 px-1.5 py-0.2 rounded font-bold">SERVICIO</span>
                           }
                           @if (item.product.isTaxExempt) {
@@ -522,10 +528,14 @@ export interface SplitPaymentLine {
                         <div class="flex items-center space-x-2 mt-0.5 text-[10px] text-slate-400 font-mono">
                           <span>SKU: {{ item.product.sku }}</span>
                           <span>•</span>
-                          <span>\${{ getItemUnitPrice(item) | number:'1.2-2' }} / {{ item.product.unit || 'UND' }}</span>
-                          <span>(Bs. {{ (getItemUnitPrice(item) * stateService.bcvState().usdRate) | number:'1.2-2' }})</span>
+                          @if (item.product.unit === 'PCT') {
+                            <span>{{ getAppliedProductPrice(item.product, item.priceLevel) | number:'1.2-2' }}% de base imponible</span>
+                          } @else {
+                            <span>\${{ getItemUnitPrice(item) | number:'1.2-2' }} / {{ item.product.unit || 'UND' }}</span>
+                            <span>(Bs. {{ (getItemUnitPrice(item) * stateService.bcvState().usdRate) | number:'1.2-2' }})</span>
+                          }
                         </div>
-                        @if (item.product.itemType !== 'SERVICE') {
+                        @if (item.product.itemType !== 'SERVICE' && item.product.unit !== 'PCT') {
                           @let curWhStock = getProductWarehouseStock(item.product);
                           <div class="flex items-center space-x-1.5 mt-0.5 text-[10px]">
                             <span class="text-slate-500">En {{ selectedWarehouseName() }}:</span>
@@ -554,30 +564,34 @@ export interface SplitPaymentLine {
                     <div class="flex items-center justify-between pt-1 border-t border-slate-200/50">
                       
                       <!-- Quantity input and +/- buttons -->
-                      <div class="flex items-center space-x-1 bg-white border border-slate-200 rounded-lg p-0.5 shadow-2xs">
-                        <button 
-                          type="button" 
-                          (click)="decreaseQty(item.product.id)"
-                          title="Restar 1"
-                          class="w-6 h-6 rounded hover:bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-xs cursor-pointer">
-                          -
-                        </button>
-                        <input 
-                          type="number" 
-                          min="1" 
-                          max="9999"
-                          [value]="item.quantity"
-                          (change)="updateItemQty(item.product.id, $any($event.target).value)"
-                          title="Editar cantidad directamente"
-                          class="w-10 text-center font-mono font-bold text-xs py-0.5 text-slate-900 border-x border-slate-100 focus:outline-none focus:bg-emerald-50/50" />
-                        <button 
-                          type="button" 
-                          (click)="increaseQty(item.product.id)"
-                          title="Sumar 1"
-                          class="w-6 h-6 rounded hover:bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-xs cursor-pointer">
-                          +
-                        </button>
-                      </div>
+                      @if (item.product.unit === 'PCT') {
+                        <span class="text-[10px] font-semibold text-slate-500">Cantidad fija: 1</span>
+                      } @else {
+                        <div class="flex items-center space-x-1 bg-white border border-slate-200 rounded-lg p-0.5 shadow-2xs">
+                          <button
+                            type="button"
+                            (click)="decreaseQty(item.product.id)"
+                            title="Restar 1"
+                            class="w-6 h-6 rounded hover:bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-xs cursor-pointer">
+                            -
+                          </button>
+                          <input
+                            type="number"
+                            min="1"
+                            max="9999"
+                            [value]="item.quantity"
+                            (change)="updateItemQty(item.product.id, $any($event.target).value)"
+                            title="Editar cantidad directamente"
+                            class="w-10 text-center font-mono font-bold text-xs py-0.5 text-slate-900 border-x border-slate-100 focus:outline-none focus:bg-emerald-50/50" />
+                          <button
+                            type="button"
+                            (click)="increaseQty(item.product.id)"
+                            title="Sumar 1"
+                            class="w-6 h-6 rounded hover:bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-xs cursor-pointer">
+                            +
+                          </button>
+                        </div>
+                      }
 
                       <!-- Line Subtotal Amount in USD and VES -->
                       <div class="text-right">
@@ -1786,7 +1800,7 @@ export default class SalesPosComponent {
 
   getProductWarehouseStock(product: Product, warehouseId?: string): number {
     if (!product) return 0;
-    const isService = product.itemType === 'SERVICE' || product.unit === 'HRA' || product.unit === 'SRV' || product.unit === 'GLB';
+    const isService = product.itemType === 'SERVICE' || product.unit === 'HRA' || product.unit === 'SRV' || product.unit === 'GLB' || product.unit === 'PCT';
     if (isService) {
       return 9999;
     }
@@ -1800,7 +1814,7 @@ export default class SalesPosComponent {
 
   isProductInSelectedWarehouse(product: Product, warehouseId?: string): boolean {
     if (!product) return false;
-    const isService = product.itemType === 'SERVICE' || product.unit === 'HRA' || product.unit === 'SRV' || product.unit === 'GLB';
+    const isService = product.itemType === 'SERVICE' || product.unit === 'HRA' || product.unit === 'SRV' || product.unit === 'GLB' || product.unit === 'PCT';
     if (isService) return true;
     const whId = warehouseId || this.selectedWarehouseId();
     if (!whId || whId === 'ALL') return true;
@@ -1816,7 +1830,7 @@ export default class SalesPosComponent {
 
     if (newWhId !== 'ALL' && this.cartItems().length > 0) {
       const itemsExceedingStock = this.cartItems().filter(item => {
-        const isSrv = item.product.itemType === 'SERVICE' || item.product.unit === 'HRA' || item.product.unit === 'SRV' || item.product.unit === 'GLB';
+        const isSrv = item.product.itemType === 'SERVICE' || item.product.unit === 'HRA' || item.product.unit === 'SRV' || item.product.unit === 'GLB' || item.product.unit === 'PCT';
         if (isSrv) return false;
         const stock = this.getProductWarehouseStock(item.product, newWhId);
         return item.quantity > stock;
@@ -1875,7 +1889,7 @@ export default class SalesPosComponent {
       }
 
       // Services are universally available.
-      const isService = p.itemType === 'SERVICE' || p.unit === 'HRA' || p.unit === 'SRV' || p.unit === 'GLB';
+      const isService = p.itemType === 'SERVICE' || p.unit === 'HRA' || p.unit === 'SRV' || p.unit === 'GLB' || p.unit === 'PCT';
       if (isService) {
         return true;
       }
@@ -1974,7 +1988,21 @@ export default class SalesPosComponent {
   }
 
   getItemUnitPrice(item: CartItem): number {
+    if (item.product.unit === 'PCT') {
+      return Number((this.getInvoicePercentageBase() * this.getAppliedProductPrice(item.product, item.priceLevel) / 100).toFixed(2));
+    }
     return this.getAppliedProductPrice(item.product, item.priceLevel);
+  }
+
+  private getInvoicePercentageBase(): number {
+    const taxableBase = this.cartItems().reduce((base, item) => {
+      if (item.product.unit === 'PCT' || item.product.isTaxExempt || item.product.taxRate === 0) return base;
+      const lineSubtotal = this.getAppliedProductPrice(item.product, item.priceLevel)
+        * item.quantity
+        * (1 - item.discountPercent / 100);
+      return base + Number(lineSubtotal.toFixed(2));
+    }, 0);
+    return Number(taxableBase.toFixed(2));
   }
 
   getItemSubtotal(item: CartItem): number {
@@ -2396,13 +2424,17 @@ export default class SalesPosComponent {
 
   updateItemQty(productId: string, val: string | number) {
     const qty = typeof val === 'number' ? val : parseInt(String(val), 10);
+    if (this.cartItems().some(item => item.product.id === productId && item.product.unit === 'PCT')) {
+      if (qty !== 1) this.stateService.notify('warning', 'Cantidad fija', 'Los servicios por porcentaje de factura solo pueden facturarse con cantidad 1.');
+      return;
+    }
     if (isNaN(qty) || qty <= 0) {
       this.removeItem(productId);
       return;
     }
     const item = this.cartItems().find(i => i.product.id === productId);
     if (item) {
-      const isService = item.product.itemType === 'SERVICE' || item.product.unit === 'HRA' || item.product.unit === 'SRV' || item.product.unit === 'GLB';
+      const isService = item.product.itemType === 'SERVICE' || item.product.unit === 'HRA' || item.product.unit === 'SRV' || item.product.unit === 'GLB' || item.product.unit === 'PCT';
       const whStock = this.getProductWarehouseStock(item.product);
       if (!isService && qty > whStock) {
         this.stateService.notify(
@@ -2602,10 +2634,15 @@ export default class SalesPosComponent {
   }
 
   addToCart(product: Product) {
-    const isService = product.itemType === 'SERVICE' || product.unit === 'HRA' || product.unit === 'SRV' || product.unit === 'GLB';
+    const isService = product.itemType === 'SERVICE' || product.unit === 'HRA' || product.unit === 'SRV' || product.unit === 'GLB' || product.unit === 'PCT';
     const whStock = this.getProductWarehouseStock(product);
     const existing = this.cartItems().find(i => i.product.id === product.id);
     const currentQtyInCart = existing ? existing.quantity : 0;
+
+    if (product.unit === 'PCT' && existing) {
+      this.stateService.notify('warning', 'Servicio ya agregado', 'Los servicios por porcentaje de factura solo pueden incluirse una vez.');
+      return;
+    }
 
     if (!isService && whStock <= 0) {
       this.stateService.notify(
@@ -2651,6 +2688,7 @@ export default class SalesPosComponent {
   increaseQty(productId: string) {
     const item = this.cartItems().find(i => i.product.id === productId);
     if (!item) return;
+    if (item.product.unit === 'PCT') return;
     const isService = item.product.itemType === 'SERVICE' || item.product.unit === 'HRA' || item.product.unit === 'SRV' || item.product.unit === 'GLB';
     const whStock = this.getProductWarehouseStock(item.product);
     if (!isService && item.quantity + 1 > whStock) {
@@ -2667,6 +2705,7 @@ export default class SalesPosComponent {
   }
 
   decreaseQty(productId: string) {
+    if (this.cartItems().some(item => item.product.id === productId && item.product.unit === 'PCT')) return;
     this.cartItems.update(items => {
       return items
         .map(i => i.product.id === productId ? { ...i, quantity: i.quantity - 1 } : i)
@@ -2744,7 +2783,7 @@ export default class SalesPosComponent {
         : (this.stateService.warehouses().find(w => w.isMain)?.id || this.stateService.warehouses()[0]?.id || 'wh-01');
 
       const invalidItems = this.cartItems().filter(item => {
-        const isSrv = item.product.itemType === 'SERVICE' || item.product.unit === 'HRA' || item.product.unit === 'SRV' || item.product.unit === 'GLB';
+        const isSrv = item.product.itemType === 'SERVICE' || item.product.unit === 'HRA' || item.product.unit === 'SRV' || item.product.unit === 'GLB' || item.product.unit === 'PCT';
         if (isSrv) return false;
         const stock = this.getProductWarehouseStock(item.product, whId);
         return item.quantity > stock;
@@ -2844,7 +2883,7 @@ export default class SalesPosComponent {
       : (this.stateService.warehouses().find(w => w.isMain)?.id || this.stateService.warehouses()[0]?.id || 'wh-01');
 
     const invalidItems = this.cartItems().filter(item => {
-      const isSrv = item.product.itemType === 'SERVICE' || item.product.unit === 'HRA' || item.product.unit === 'SRV' || item.product.unit === 'GLB';
+      const isSrv = item.product.itemType === 'SERVICE' || item.product.unit === 'HRA' || item.product.unit === 'SRV' || item.product.unit === 'GLB' || item.product.unit === 'PCT';
       if (isSrv) return false;
       const stock = this.getProductWarehouseStock(item.product, whId);
       return item.quantity > stock;

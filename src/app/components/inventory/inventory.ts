@@ -606,6 +606,7 @@ import { forkJoin, switchMap } from 'rxjs';
                     <option value="HRA">HRA - Hora</option>
                     <option value="SRV">SRV - Servicio</option>
                     <option value="GLB">GLB - Global</option>
+                    <option value="PCT">PCT - Porcentaje de factura</option>
                   </select>
                 </div>
                 <div>
@@ -1373,6 +1374,7 @@ import { forkJoin, switchMap } from 'rxjs';
                       <option value="HRA">HRA (Horas de Servicio / Mano de Obra)</option>
                       <option value="SRV">SRV (Servicio Técnico / Soporte)</option>
                       <option value="GLB">GLB (Global / Contrato)</option>
+                      <option value="PCT">PCT (Porcentaje de la base imponible)</option>
                       <option value="UND">UND (Unidad de Servicio)</option>
                     } @else {
                       <option value="UND">UND (Unidad)</option>
@@ -1414,8 +1416,12 @@ import { forkJoin, switchMap } from 'rxjs';
               <!-- 5 Prices Entry -->
               <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
                 <div class="flex items-center justify-between">
-                  <span class="font-bold text-slate-800 block text-xs">5 Niveles de Precio de Venta ($ USD)</span>
-                  <span class="text-[10px] text-slate-500">Calcula automáticamente o personalice cada nivel</span>
+                  <span class="font-bold text-slate-800 block text-xs">
+                    {{ newProductForm.get('unit')?.value === 'PCT' ? 'Porcentaje aplicado a la base imponible (%)' : '5 Niveles de Precio de Venta ($ USD)' }}
+                  </span>
+                  <span class="text-[10px] text-slate-500">
+                    {{ newProductForm.get('unit')?.value === 'PCT' ? 'Indique el porcentaje que se cobrará sobre la base imponible de la factura.' : 'Calcula automáticamente o personalice cada nivel' }}
+                  </span>
                 </div>
                 <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
                   <div>
@@ -1581,7 +1587,7 @@ export default class InventoryComponent {
 
       // Item Type Filter
       const typeF = this.selectedTypeFilter();
-      const isSrv = prod.itemType === 'SERVICE' || prod.unit === 'HRA' || prod.unit === 'SRV' || prod.unit === 'GLB';
+      const isSrv = prod.itemType === 'SERVICE' || prod.unit === 'HRA' || prod.unit === 'SRV' || prod.unit === 'GLB' || prod.unit === 'PCT';
       const matchesType = typeF === 'ALL' || (typeF === 'SERVICE' ? isSrv : !isSrv);
 
       // Low Stock (services never trigger low physical stock)
@@ -1628,7 +1634,7 @@ export default class InventoryComponent {
     sku: new FormControl('', [Validators.required]),
     barcode: new FormControl('', [Validators.required]),
     name: new FormControl('', [Validators.required]),
-    unit: new FormControl<'UND' | 'KG' | 'LT' | 'CJ' | 'MT' | 'PQ' | 'HRA' | 'SRV' | 'GLB'>('UND', [Validators.required]),
+    unit: new FormControl<Product['unit']>('UND', [Validators.required]),
     costPrice: new FormControl(10.00, [Validators.required, Validators.min(0)]),
     salePrice: new FormControl(18.00, [Validators.required, Validators.min(0.01)]),
     price2: new FormControl(16.20),
@@ -2145,7 +2151,7 @@ export default class InventoryComponent {
       category: primaryCat,
       categories: chosenCategories,
       primaryWarehouseId: isService ? undefined : targetWhId,
-      unit: (val.unit || (isService ? 'HRA' : 'UND')) as 'UND',
+      unit: val.unit ?? (isService ? 'HRA' : 'UND'),
       costPrice: Number(val.costPrice || 0),
       salePrice: p1,
       prices,

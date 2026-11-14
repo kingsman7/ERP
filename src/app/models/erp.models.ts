@@ -147,7 +147,7 @@ export interface Product {
   categories?: string[]; // Soporte para múltiples categorías simultáneas
   primaryWarehouseId?: string; // Almacén principal o de pertenencia
   itemType?: 'GOODS' | 'SERVICE';
-  unit: 'UND' | 'KG' | 'LT' | 'CJ' | 'MT' | 'PQ' | 'HRA' | 'SRV' | 'GLB';
+  unit: 'UND' | 'KG' | 'LT' | 'CJ' | 'MT' | 'PQ' | 'HRA' | 'SRV' | 'GLB' | 'PCT';
   costPrice: number; // Costo Promedio Ponderado actual
   salePrice: number; // Alias or Base Price (Nivel 1)
   prices: ProductPrices; // Hasta 5 niveles de precio

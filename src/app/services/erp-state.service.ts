@@ -2716,7 +2716,7 @@ export class ErpStateService {
         if (!prod) {
           return { success: false, message: `Producto con ID ${item.productId} no encontrado.` };
         }
-        const isService = prod.itemType === 'SERVICE' || prod.unit === 'HRA' || prod.unit === 'SRV' || prod.unit === 'GLB';
+        const isService = prod.itemType === 'SERVICE' || prod.unit === 'HRA' || prod.unit === 'SRV' || prod.unit === 'GLB' || prod.unit === 'PCT';
         // Servicios (horas, soporte, intangibles) no manejan almacén físico y no bloquean por stock
         if (!isService && prod.totalStock < 900) {
           const whStock = prod.stockByWarehouse.find(sw => sw.warehouseId === warehouseId)?.quantity || 0;
@@ -2738,6 +2738,13 @@ export class ErpStateService {
     const globalDiscountPercent = Math.max(0, Math.min(100, options?.globalDiscountPercent || 0));
     const baseCurrency = options?.baseCurrency || 'USD';
     const paymentCurrency = options?.paymentCurrency || 'USD';
+    const percentageBase = Number(items.reduce((base, item) => {
+      const product = currentProducts.find(p => p.id === item.productId);
+      if (!product || product.unit === 'PCT' || product.isTaxExempt || product.taxRate === 0) return base;
+      const unitPrice = item.unitPrice ?? this.getProductPriceByLevel(product, item.priceLevel || appliedLevel);
+      const lineSubtotal = unitPrice * item.quantity * (1 - (item.discountPercent || 0) / 100);
+      return base + Number((lineSubtotal * (1 - globalDiscountPercent / 100)).toFixed(2));
+    }, 0).toFixed(2));
 
     let grossTaxableBase = 0;
     let grossExemptBase = 0;
@@ -2751,8 +2758,13 @@ export class ErpStateService {
       const prodIndex = currentProducts.findIndex(p => p.id === item.productId);
       const prod = currentProducts[prodIndex];
       if (!prod) continue;
+      if (prod.unit === 'PCT' && item.quantity !== 1) {
+        return { success: false, message: 'Los servicios por porcentaje de factura solo pueden facturarse con cantidad 1.' };
+      }
       const itemLevel = item.priceLevel || appliedLevel;
-      const unitPrice = item.unitPrice ?? this.getProductPriceByLevel(prod, itemLevel);
+      const unitPrice = prod.unit === 'PCT'
+        ? Number((percentageBase * this.getProductPriceByLevel(prod, itemLevel) / 100).toFixed(2))
+        : item.unitPrice ?? this.getProductPriceByLevel(prod, itemLevel);
       const lineGross = unitPrice * item.quantity;
       const lineDiscPercent = item.discountPercent || 0;
       const lineDiscAmount = lineGross * (lineDiscPercent / 100);
@@ -2787,7 +2799,7 @@ export class ErpStateService {
         total: Number((lineSubtotal + itemTaxAmount).toFixed(2))
       });
 
-      const isService = prod.itemType === 'SERVICE' || prod.unit === 'HRA' || prod.unit === 'SRV' || prod.unit === 'GLB';
+      const isService = prod.itemType === 'SERVICE' || prod.unit === 'HRA' || prod.unit === 'SRV' || prod.unit === 'GLB' || prod.unit === 'PCT';
       // Update Warehouse stock & Total stock (only if not already physically deducted by Dispatch Guide and not a service)
       if (!isStockAlreadyDeducted && !isService && prod.totalStock < 900) {
         const updatedStockByWh = prod.stockByWarehouse.map(sw => {

@@ -26,6 +26,18 @@ const product: Product = {
   updatedAt: '2026-10-12',
 };
 
+const percentageService: Product = {
+  ...product,
+  id: 'service-pct',
+  sku: 'SERVICE-PCT',
+  name: 'Servicio porcentual',
+  itemType: 'SERVICE',
+  unit: 'PCT',
+  salePrice: 30,
+  prices: { price1: 30, price2: 30, price3: 30, price4: 30, price5: 30 },
+  totalStock: 0,
+};
+
 describe('SalesPosComponent product search', () => {
   const products = signal<Product[]>([product]);
   const activeCashSession = signal<any>({ status: 'ABIERTA', sessionCode: 'CAJA-01' });
@@ -103,6 +115,34 @@ describe('SalesPosComponent product search', () => {
 
     expect(addToCart).toHaveBeenCalledWith(product);
     expect(component.searchQuery()).toBe('');
+  });
+
+  it('prices a percentage service from the taxable cart base and locks its quantity to one', () => {
+    const fixture = TestBed.createComponent(SalesPosComponent);
+    const component = fixture.componentInstance;
+    const percentageCartItem = { product: percentageService, quantity: 1, discountPercent: 0, priceLevel: 'price1' as const };
+    const taxableProduct: Product = {
+      ...product,
+      salePrice: 100,
+      prices: { price1: 100, price2: 100, price3: 100, price4: 100, price5: 100 },
+    };
+    component.cartItems.set([
+      { product: taxableProduct, quantity: 1, discountPercent: 0, priceLevel: 'price1' },
+      percentageCartItem,
+    ]);
+
+    expect(component.getItemUnitPrice(percentageCartItem)).toBe(30);
+
+    component.increaseQty(percentageService.id);
+    component.decreaseQty(percentageService.id);
+    component.addToCart(percentageService);
+
+    expect(component.cartItems().find(item => item.product.id === percentageService.id)?.quantity).toBe(1);
+    expect(notify).toHaveBeenCalledWith(
+      'warning',
+      'Servicio ya agregado',
+      'Los servicios por porcentaje de factura solo pueden incluirse una vez.',
+    );
   });
 
   it('correctly tracks open cash register session and blocks checkout when closed', async () => {

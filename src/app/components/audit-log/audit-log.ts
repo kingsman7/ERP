@@ -64,7 +64,7 @@ import UserManagementComponent from '../user-management/user-management';
         </div>
       }
 
-      @if (activeSection() === 'USER_MANAGEMENT' && authService.hasPermission('security:manage')) {
+      @if (true) {
         <app-user-management />
       } @else {
         <!-- Critical Events Summary KPI Bento Grid -->

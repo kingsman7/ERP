@@ -114,29 +114,36 @@ type InvoiceWithWithholdings = Invoice & {
               </thead>
               <tbody class="divide-y divide-slate-100">
                 @for (item of inv.items; track item.productId) {
-                  <tr>
-                    <td class="py-2 print:py-0.5 font-mono text-slate-500 text-[11px]">{{ item.sku }}</td>
-                    <td class="py-2 print:py-0.5 font-medium text-slate-900">
-                      {{ item.name }}
-                      @if (item.discountPercent > 0) {
-                        <span class="text-[10px] text-emerald-600 font-mono ml-1">(-{{ item.discountPercent }}%)</span>
-                      }
-                    </td>
-                    <td class="py-2 print:py-0.5 text-center">{{ item.quantity }} {{ item.unit }}</td>
-                    <td class="py-2 print:py-0.5 text-right font-mono">Bs. {{ amountBs(inv, item.unitPrice) | number:'1.2-2' }}</td>
-                    <td class="py-2 print:py-0.5 text-center">
-                      @if (item.isTaxExempt || item.taxRate === 0) {
-                        <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px]">
-                          (E) Exento
-                        </span>
-                      } @else {
-                        <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-[10px]">
-                          (G) {{ (((item.taxRate !== undefined ? item.taxRate : 0.16)) * 100).toFixed(0) }}%
-                        </span>
-                      }
-                    </td>
-                    <td class="py-2 print:py-0.5 text-right font-mono font-medium text-slate-900">Bs. {{ amountBs(inv, item.subtotal) | number:'1.2-2' }}</td>
-                  </tr>
+                  @if (item.unit === 'PCT') {
+                    <tr>
+                      <td colspan="5" class="py-2 print:py-0.5 font-medium text-slate-900">{{ item.name }}</td>
+                      <td class="py-2 print:py-0.5 text-right font-mono font-medium text-slate-900">Bs. {{ amountBs(inv, item.subtotal) | number:'1.2-2' }}</td>
+                    </tr>
+                  } @else {
+                    <tr>
+                      <td class="py-2 print:py-0.5 font-mono text-slate-500 text-[11px]">{{ item.sku }}</td>
+                      <td class="py-2 print:py-0.5 font-medium text-slate-900">
+                        {{ item.name }}
+                        @if (item.discountPercent > 0) {
+                          <span class="text-[10px] text-emerald-600 font-mono ml-1">(-{{ item.discountPercent }}%)</span>
+                        }
+                      </td>
+                      <td class="py-2 print:py-0.5 text-center">{{ item.quantity }} {{ item.unit }}</td>
+                      <td class="py-2 print:py-0.5 text-right font-mono">Bs. {{ amountBs(inv, item.unitPrice) | number:'1.2-2' }}</td>
+                      <td class="py-2 print:py-0.5 text-center">
+                        @if (item.isTaxExempt || item.taxRate === 0) {
+                          <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px]">
+                            (E) Exento
+                          </span>
+                        } @else {
+                          <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-[10px]">
+                            (G) {{ (((item.taxRate !== undefined ? item.taxRate : 0.16)) * 100).toFixed(0) }}%
+                          </span>
+                        }
+                      </td>
+                      <td class="py-2 print:py-0.5 text-right font-mono font-medium text-slate-900">Bs. {{ amountBs(inv, item.subtotal) | number:'1.2-2' }}</td>
+                    </tr>
+                  }
                 }
               </tbody>
             </table>
