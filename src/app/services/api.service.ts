@@ -23,6 +23,7 @@ export interface CreateInvoiceRequest {
     unitPrice: number;
     discountPercent: number;
     priceLevel: PriceLevelKey;
+    isTaxExempt?: boolean;
   }>;
   payments: Array<Pick<PaymentRecord, 'method' | 'amount' | 'currency' | 'reference'>>;
   sellerName: string;

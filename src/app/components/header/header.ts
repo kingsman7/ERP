@@ -439,7 +439,7 @@ import { interval } from 'rxjs';
                     class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-slate-900 font-bold" />
                 </label>
                 <label class="block">
-                  <span class="text-[10px] uppercase font-bold text-indigo-800 block mb-1">Europedo (Bs. / EUR)</span>
+                  <span class="text-[10px] uppercase font-bold text-indigo-800 block mb-1">Euro (Bs. / EUR)</span>
                   <input 
                     type="number" 
                     step="0.01" 
@@ -675,12 +675,18 @@ export class HeaderComponent {
 
   syncBcv() {
     this.isSyncing.set(true);
-    this.stateService.syncBcvRates();
-    setTimeout(() => {
-      this.isSyncing.set(false);
-      this.manualRateCtrl.setValue(this.stateService.bcvState().usdRate);
-      this.manualEurRateCtrl.setValue(this.stateService.bcvState().eurRate);
-    }, 400);
+    this.stateService.syncBcvRates().subscribe({
+      next: (rate) => {
+        this.isSyncing.set(false);
+        if (rate && rate.usdRate) {
+          this.manualRateCtrl.setValue(Number(rate.usdRate));
+          this.manualEurRateCtrl.setValue(Number(rate.eurRate));
+        }
+      },
+      error: () => {
+        this.isSyncing.set(false);
+      }
+    });
   }
 
   applyManualRate() {

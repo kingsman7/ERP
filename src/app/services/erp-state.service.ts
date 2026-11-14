@@ -210,9 +210,10 @@ export class ErpStateService {
       invoices: this.apiService.getInvoices(),
       companyProfile: this.apiService.getCompanyProfile(),
       cashSessions: this.apiService.getCashSessions(),
-      accounts: this.apiService.getAccounts()
+      accounts: this.apiService.getAccounts(),
+      bcv: this.apiService.getCurrentBcv().pipe(catchError(() => of(null)))
     }).pipe(
-      tap(({ products, categories, warehouses, suppliers, customers, purchaseOrders, invoices, companyProfile, cashSessions, accounts }) => {
+      tap(({ products, categories, warehouses, suppliers, customers, purchaseOrders, invoices, companyProfile, cashSessions, accounts, bcv }) => {
         this.setInventoryData(products, categories, warehouses);
         this.suppliers.set(suppliers);
         this.customers.set(customers);
@@ -228,6 +229,17 @@ export class ErpStateService {
         }));
         this.setCashSessions(cashSessions);
         this.accounts.set(accounts);
+        if (bcv && bcv.usdRate) {
+          this.bcvState.set({
+            usdRate: Number(bcv.usdRate),
+            eurRate: Number(bcv.eurRate),
+            origin: bcv.origin ?? 'API_BCV',
+            lastSync: (bcv as any).lastSync ?? new Date().toISOString(),
+            isSyncing: false,
+            status: bcv.status ?? 'SYNCED',
+            bcvOfficialDate: bcv.bcvOfficialDate ?? new Date().toISOString().split('T')[0]
+          });
+        }
         this.sharedDataLoaded = true;
       }),
       map(() => true),
@@ -2387,39 +2399,43 @@ export class ErpStateService {
   // ==========================================
   // BCV RATE SYNCHRONIZATION & MANUAL CONTROL
   // ==========================================
-  syncBcvRates(): void {
-    
+  syncBcvRates(): Observable<Partial<BcvExchangeRateState>> {
     const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
     const prev = this.bcvState();
 
-    this.apiService.getCurrentBcv().subscribe({
-      next:(rate)=> {
-        if(rate) {
-          this.bcvState.set({
-            usdRate: Number(rate.usdRate),
-            eurRate: Number(rate.eurRate),
-            origin: rate.origin ?? 'API_BCV',
-            lastSync: rate.lastSync ?? now,
-            isSyncing: rate.isSyncing ?? true,
-            status: rate.status ?? 'SYNCED',
-            bcvOfficialDate: rate.bcvOfficialDate ?? new Date().toISOString().split('T')[0]
-          });
+    return this.apiService.syncCurrentRate().pipe(
+      tap({
+        next: (rate) => {
+          if (rate && rate.usdRate) {
+            this.bcvState.set({
+              usdRate: Number(rate.usdRate),
+              eurRate: Number(rate.eurRate),
+              origin: rate.origin ?? 'API_BCV',
+              lastSync: (rate as any).lastSync ?? now,
+              isSyncing: false,
+              status: rate.status ?? 'SYNCED',
+              bcvOfficialDate: rate.bcvOfficialDate ?? new Date().toISOString().split('T')[0]
+            });
 
-          this.logAudit(
-            'SYNC_BCV_RATES',
-            'FINANCE',
-            'Sincronización Automática API BCV',
-            `Tipo de cambio oficial actualizado desde el Banco Central de Venezuela. USD: Bs. ${rate.usdRate} | EUR: Bs. ${rate.eurRate}.`,
-            { originBefore: 'API_BCV' },
-            { usdRate: rate.usdRate, eurRate: rate.eurRate, officialDate: rate.bcvOfficialDate, syncTime: now },
-            { source: 'BCV_SCRAPER_GATEWAY_V2' }
-          );
+            this.logAudit(
+              'SYNC_BCV_RATES',
+              'FINANCE',
+              'Sincronización Automática API BCV',
+              `Tipo de cambio oficial actualizado desde el Banco Central de Venezuela. USD: Bs. ${rate.usdRate} | EUR: Bs. ${rate.eurRate}.`,
+              { originBefore: prev.origin, usdBefore: prev.usdRate, eurBefore: prev.eurRate },
+              { usdRate: rate.usdRate, eurRate: rate.eurRate, officialDate: rate.bcvOfficialDate, syncTime: now },
+              { source: 'BCV_SCRAPER_GATEWAY_V2' }
+            );
 
-          this.notify('success', 'Tasa BCV Sincronizada', `USD: Bs. ${rate.usdRate} | EUR: Bs. ${rate.eurRate} (Oficial BCV ${rate.bcvOfficialDate})`);
-          this.saveState();
+            this.notify('success', 'Tasa BCV Sincronizada', `USD: Bs. ${Number(rate.usdRate).toFixed(2)} | EUR: Bs. ${Number(rate.eurRate).toFixed(2)} (Oficial BCV ${rate.bcvOfficialDate})`);
+            this.saveState();
+          }
+        },
+        error: (err) => {
+          this.notify('error', 'Error al sincronizar BCV', err?.message || 'No se pudo conectar con el microservicio del BCV');
         }
-      }
-    });
+      })
+    );
   }
 
   setManualExchangeRate(usdRate: number, eurRate?: number): void {
@@ -2661,7 +2677,7 @@ export class ErpStateService {
   async registerSaleInvoice(
     customerId: string,
     warehouseId: string,
-    items: { productId: string; quantity: number; discountPercent?: number; priceLevel?: PriceLevelKey; unitPrice?: number }[],
+    items: { productId: string; quantity: number; discountPercent?: number; priceLevel?: PriceLevelKey; unitPrice?: number; isTaxExempt?: boolean }[],
     payments: PaymentRecord[],
     invoiceType: Invoice['type'] = 'FACTURA_ELECTRONICA',
     options?: {
@@ -2740,7 +2756,7 @@ export class ErpStateService {
     const paymentCurrency = options?.paymentCurrency || 'USD';
     const percentageBase = Number(items.reduce((base, item) => {
       const product = currentProducts.find(p => p.id === item.productId);
-      if (!product || product.unit === 'PCT' || product.isTaxExempt || product.taxRate === 0) return base;
+      if (!product || product.unit === 'PCT' || item.isTaxExempt || product.isTaxExempt || product.taxRate === 0) return base;
       const unitPrice = item.unitPrice ?? this.getProductPriceByLevel(product, item.priceLevel || appliedLevel);
       const lineSubtotal = unitPrice * item.quantity * (1 - (item.discountPercent || 0) / 100);
       return base + Number((lineSubtotal * (1 - globalDiscountPercent / 100)).toFixed(2));
@@ -2770,7 +2786,7 @@ export class ErpStateService {
       const lineDiscAmount = lineGross * (lineDiscPercent / 100);
       const lineSubtotal = lineGross - lineDiscAmount;
       
-      const isExempt = Boolean(prod.isTaxExempt || prod.taxRate === 0);
+      const isExempt = Boolean(item.isTaxExempt || prod.isTaxExempt || prod.taxRate === 0);
       const ivaRate = isExempt ? 0 : (options?.customIvaRate !== undefined ? options.customIvaRate : prod.taxRate);
       const itemTaxAmount = lineSubtotal * ivaRate;
 
@@ -2978,7 +2994,8 @@ export class ErpStateService {
           quantity: item.quantity,
           unitPrice: item.unitPrice,
           discountPercent: item.discountPercent,
-          priceLevel: item.priceLevel || appliedLevel
+          priceLevel: item.priceLevel || appliedLevel,
+          isTaxExempt: item.isTaxExempt
         })),
         payments: payments.map(({ method, amount, currency, reference }) => ({ method, amount, currency, reference })),
         sellerName: user?.name || 'Administrador / Cajero',

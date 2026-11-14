@@ -117,6 +117,25 @@ describe('SalesPosComponent product search', () => {
     expect(component.searchQuery()).toBe('');
   });
 
+  it('marks a cart product exempt for this invoice without changing the catalog product', () => {
+    const fixture = TestBed.createComponent(SalesPosComponent);
+    const component = fixture.componentInstance;
+    const cartItem = { product, quantity: 1, discountPercent: 0, priceLevel: 'price1' as const };
+    component.cartItems.set([cartItem]);
+
+    expect(component.computedTaxDetails().taxableBase).toBe(5);
+    expect(component.computedTaxDetails().ivaAmount).toBe(0.8);
+
+    component.markCartItemExempt(product.id);
+
+    expect(component.cartItems()[0].taxExemptOverride).toBe(true);
+    expect(component.isCartItemTaxExempt(component.cartItems()[0])).toBe(true);
+    expect(component.computedTaxDetails().taxableBase).toBe(0);
+    expect(component.computedTaxDetails().exemptBase).toBe(5);
+    expect(component.computedTaxDetails().ivaAmount).toBe(0);
+    expect(product.isTaxExempt).toBe(false);
+  });
+
   it('prices a percentage service from the taxable cart base and locks its quantity to one', () => {
     const fixture = TestBed.createComponent(SalesPosComponent);
     const component = fixture.componentInstance;

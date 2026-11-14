@@ -24,6 +24,7 @@ interface CartItem {
   quantity: number;
   discountPercent: number;
   priceLevel: PriceLevelKey;
+  taxExemptOverride?: boolean;
 }
 
 export interface SplitPaymentLine {
@@ -519,10 +520,20 @@ export interface SplitPaymentLine {
                           @if (item.product.itemType === 'SERVICE' || item.product.unit === 'PCT') {
                             <span class="text-[9px] bg-violet-100 text-violet-800 px-1.5 py-0.2 rounded font-bold">SERVICIO</span>
                           }
-                          @if (item.product.isTaxExempt) {
+                          @if (isCartItemTaxExempt(item)) {
                             <span class="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded font-bold">EXENTO</span>
                           } @else {
-                            <span class="text-[9px] bg-slate-200 text-slate-700 px-1 py-0.2 rounded font-medium">IVA 16%</span>
+                            <span class="inline-flex items-center gap-0.5 text-[9px] bg-slate-200 text-slate-700 pl-1.5 pr-0.5 py-0.2 rounded font-medium">
+                              IVA 16%
+                              <button
+                                type="button"
+                                (click)="markCartItemExempt(item.product.id)"
+                                [attr.aria-label]="'Marcar ' + item.product.name + ' como exento de IVA'"
+                                title="Marcar producto como exento solo en esta factura"
+                                class="inline-flex items-center justify-center rounded-full hover:bg-slate-300 text-slate-600 hover:text-slate-900 cursor-pointer">
+                                <mat-icon class="!text-[12px] !w-3 !h-3 !leading-3">close</mat-icon>
+                              </button>
+                            </span>
                           }
                         </div>
                         <div class="flex items-center space-x-2 mt-0.5 text-[10px] text-slate-400 font-mono">
@@ -1994,9 +2005,19 @@ export default class SalesPosComponent {
     return this.getAppliedProductPrice(item.product, item.priceLevel);
   }
 
+  isCartItemTaxExempt(item: CartItem): boolean {
+    return Boolean(item.taxExemptOverride || item.product.isTaxExempt || item.product.taxRate === 0);
+  }
+
+  markCartItemExempt(productId: string): void {
+    this.cartItems.update(items => items.map(item =>
+      item.product.id === productId ? { ...item, taxExemptOverride: true } : item
+    ));
+  }
+
   private getInvoicePercentageBase(): number {
     const taxableBase = this.cartItems().reduce((base, item) => {
-      if (item.product.unit === 'PCT' || item.product.isTaxExempt || item.product.taxRate === 0) return base;
+      if (item.product.unit === 'PCT' || this.isCartItemTaxExempt(item)) return base;
       const lineSubtotal = this.getAppliedProductPrice(item.product, item.priceLevel)
         * item.quantity
         * (1 - item.discountPercent / 100);
@@ -2023,7 +2044,7 @@ export default class SalesPosComponent {
 
     for (const item of this.cartItems()) {
       const lineSubtotal = this.getItemSubtotal(item);
-      if (item.product.isTaxExempt || item.product.taxRate === 0) {
+      if (this.isCartItemTaxExempt(item)) {
         exempt += lineSubtotal;
       } else {
         taxable += lineSubtotal;
@@ -2088,7 +2109,7 @@ export default class SalesPosComponent {
 
     for (const item of this.cartItems()) {
       const lineSubtotal = this.getItemSubtotal(item);
-      if (item.product.isTaxExempt || item.product.taxRate === 0) {
+      if (this.isCartItemTaxExempt(item)) {
         exempt += lineSubtotal;
       } else {
         taxable += lineSubtotal;
@@ -2760,7 +2781,8 @@ export default class SalesPosComponent {
         productId: ci.product.id,
         quantity: ci.quantity,
         discountPercent: ci.discountPercent,
-        priceLevel: ci.priceLevel
+        priceLevel: ci.priceLevel,
+        isTaxExempt: this.isCartItemTaxExempt(ci)
       }));
 
       const payments: PaymentRecord[] = this.splitPayments().map(sp => {
@@ -2855,7 +2877,8 @@ export default class SalesPosComponent {
       productId: ci.product.id,
       quantity: ci.quantity,
       discountPercent: ci.discountPercent,
-      priceLevel: ci.priceLevel
+      priceLevel: ci.priceLevel,
+      isTaxExempt: this.isCartItemTaxExempt(ci)
     }));
 
     const targetAmount = this.selectedPaymentCurrency() === 'VES' ? this.grandTotalVes() : this.grandTotalUsd();
