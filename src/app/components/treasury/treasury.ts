@@ -45,6 +45,15 @@ export interface DetailItemRow {
   discountPercent: number;
 }
 
+interface TreasurySplitPayment {
+  id: string;
+  method: PaymentMethod;
+  currency: CurrencyCode;
+  amount: number;
+  bankAccountId: string;
+  reference: string;
+}
+
 @Component({
   selector: 'app-treasury',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -981,8 +990,8 @@ export interface DetailItemRow {
     <!-- MODAL 1: REGISTRO DE COBRO CXC -->
     <!-- ========================================================================= -->
     @if (showCollectionModal()) {
-      <div id="modal-cxc-collection" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+      <div id="modal-cxc-collection" class="fixed inset-0 overflow-y-auto bg-slate-900/60 backdrop-blur-sm z-50 flex items-start sm:items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full max-h-[92dvh] overflow-y-auto overscroll-contain p-6 shadow-2xl border border-slate-100 space-y-4">
           <div class="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
               <h3 class="text-base font-bold text-slate-900 flex items-center space-x-2">
@@ -1009,60 +1018,69 @@ export interface DetailItemRow {
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label for="cxc-amount-paid" class="block font-semibold text-slate-700 mb-1">Monto a Cobrar ({{ collectionCurrency() }}) *</label>
-                <input 
-                  id="cxc-amount-paid"
-                  formControlName="amountPaid" 
-                  type="number" 
-                  step="0.01"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-bold text-slate-800" />
-                <p class="mt-1 text-[10px] text-slate-500">
-                  Equivalente USD: {{ collectionAmountUsd() | number: '1.2-2' }} / VES: {{ collectionAmountVes() | number: '1.2-2' }}
-                </p>
+            <div class="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-xs font-bold text-emerald-950">Formas de pago ({{ collectionSplits().length }})</p>
+                  <p class="text-[10px] text-slate-500">Distribuye el cobro entre uno o varios métodos.</p>
+                </div>
+                <button type="button" (click)="addCollectionSplitPayment()" class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2 py-1 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">
+                  <mat-icon class="text-xs">add</mat-icon> Agregar método
+                </button>
               </div>
-
-              <div>
-                <label for="cxc-payment-method" class="block font-semibold text-slate-700 mb-1">Método de Pago *</label>
-                <select 
-                  id="cxc-payment-method"
-                  formControlName="paymentMethod" 
-                  (change)="onCollectionPaymentSettingsChange()"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800">
-                  <option value="EFECTIVO_USD">Efectivo USD (Divisas)</option>
-                      <option value="EFECTIVO">Efectivo Bolívares (VES)</option>
-                      <option value="PAGO_MOVIL">Pago Móvil (VES)</option>
-                      <option value="PUNTO_VENTA_DEBITO">Punto de Venta Débito (VES)</option>
-                      <option value="TARJETA_CREDITO">Tarjeta de Crédito (VES)</option>
+              <div class="max-h-[40vh] space-y-2 overflow-y-auto overscroll-contain pr-1">
+              @for (split of collectionSplits(); track split.id) {
+                <div class="space-y-2 rounded-xl border border-slate-200 bg-white p-2.5">
+                  <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2">
+                    <select [id]="'cxc-method-' + split.id" [value]="split.method" (change)="updateCollectionSplitMethod(split.id, $any($event.target).value)" aria-label="Método de cobro" class="min-w-0 rounded-lg border border-slate-200 px-2 py-1.5 text-xs text-slate-800">
+                      <option value="EFECTIVO_USD">Efectivo USD</option>
+                      <option value="EFECTIVO_EUR">Efectivo EUR</option>
+                      <option value="EFECTIVO">Efectivo VES</option>
+                      <option value="PAGO_MOVIL">Pago Móvil</option>
+                      <option value="PUNTO_VENTA_DEBITO">Punto de Venta Débito</option>
+                      <option value="TARJETA_CREDITO">Tarjeta de Crédito</option>
                       <option value="TRANSFERENCIA">Transferencia Bancaria</option>
-                      <option value="ZELLE">Zelle / Wire (USD)</option>
+                      <option value="ZELLE">Zelle / Wire</option>
                       <option value="CRIPTO">Criptomonedas / USDT</option>
-                </select>
+                    </select>
+                    <span class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-center font-mono text-[11px] font-bold text-slate-700">{{ split.currency }}</span>
+                    @if (collectionSplits().length > 1) {
+                      <button type="button" (click)="removeCollectionSplitPayment(split.id)" [attr.aria-label]="'Eliminar método ' + split.method" class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600">
+                        <mat-icon class="text-base">delete</mat-icon>
+                      </button>
+                    }
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input [id]="'cxc-amount-' + split.id" type="number" min="0.01" step="0.01" [value]="split.amount" (input)="updateCollectionSplitAmount(split.id, $any($event.target).value)" [attr.aria-label]="'Monto ' + split.currency" placeholder="Monto" class="w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs font-bold text-slate-800" />
+                    <select [id]="'cxc-bank-' + split.id" [value]="split.bankAccountId" (change)="updateCollectionSplitBank(split.id, $any($event.target).value)" aria-label="Cuenta bancaria receptora" class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs text-slate-800">
+                      @for (bank of stateService.bankAccounts(); track bank.id) {
+                        <option [value]="bank.id">{{ bank.accountName }} ({{ bank.currency }})</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="flex justify-end">
+                    <button type="button" (click)="setCollectionSplitExact(split.id)" class="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100">
+                      Pago exacto
+                    </button>
+                  </div>
+                  @if (requiresPaymentReference(split.method)) {
+                    <input [id]="'cxc-reference-' + split.id" type="text" maxlength="100" [value]="split.reference" (input)="updateCollectionSplitReference(split.id, $any($event.target).value)" placeholder="N.º de referencia / comprobante *" class="w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800" />
+                  }
+                  <p class="text-right text-[10px] text-slate-500">
+                    Equivale a \${{ convertCollectionAmount(split.amount, split.currency, 'USD') | number: '1.2-2' }} USD
+                  </p>
+                </div>
+              }
               </div>
-            </div>
-
-            <div>
-              <label for="cxc-bank-account-id" class="block font-semibold text-slate-700 mb-1">Cuenta Bancaria Receptora *</label>
-              <select 
-                id="cxc-bank-account-id"
-                formControlName="bankAccountId" 
-                (change)="onCollectionPaymentSettingsChange()"
-                class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800">
-                @for (bank of stateService.bankAccounts(); track bank.id) {
-                  <option [value]="bank.id">{{ bank.accountName }} ({{ bank.currency }}) - Saldo: {{ bank.currency === 'VES' ? 'Bs. ' : '$' }}{{ bank.balance  | number: '1.2-2' }}</option>
-                }
-              </select>
-            </div>
-
-            <div>
-              <label for="cxc-reference-number" class="block font-semibold text-slate-700 mb-1">Nº Referencia / Comprobante *</label>
-              <input 
-                id="cxc-reference-number"
-                formControlName="referenceNumber" 
-                type="text" 
-                placeholder="Ej. TRF-908123 o Ref Zelle"
-                class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono" />
+              <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 border-t border-emerald-200 pt-2 text-[11px] font-bold text-slate-700">
+                <span>Total: \${{ collectionSplitTotalUsd() | number: '1.2-2' }} / Bs. {{ collectionSplitTotalVes() | number: '1.2-2' }}</span>
+                <span>Saldo: \${{ (selectedCxc()?.balanceUsd || 0) | number: '1.2-2' }}</span>
+              </div>
+              @if (collectionSplitTotalUsd() > (selectedCxc()?.balanceUsd || 0) + 0.01) {
+                <p class="text-[10px] font-semibold text-rose-600">El total del cobro supera el saldo pendiente.</p>
+              } @else if (collectionSplits().some(split => split.amount < 0.01 || !split.bankAccountId || (requiresPaymentReference(split.method) && split.reference.trim().length < 3))) {
+                <p class="text-[10px] font-semibold text-rose-600">Completa cada monto, cuenta y referencia requerida para continuar.</p>
+              }
             </div>
 
             <div>
@@ -1086,7 +1104,7 @@ export interface DetailItemRow {
               <button 
                 id="btn-submit-cxc"
                 type="submit" 
-                [disabled]="collectionForm.invalid"
+                [disabled]="!canSubmitCollection()"
                 class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl font-semibold shadow-md flex items-center space-x-1.5 transition-all">
                 <mat-icon class="text-base">check_circle</mat-icon>
                 <span>Confirmar y Contabilizar Cobro</span>
@@ -1101,8 +1119,8 @@ export interface DetailItemRow {
     <!-- MODAL 2: REGISTRO DE PAGO CXP -->
     <!-- ========================================================================= -->
     @if (showPaymentModal()) {
-      <div id="modal-cxp-payment" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+      <div id="modal-cxp-payment" class="fixed inset-0 overflow-y-auto bg-slate-900/60 backdrop-blur-sm z-50 flex items-start sm:items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full max-h-[92dvh] overflow-y-auto overscroll-contain p-6 shadow-2xl border border-slate-100 space-y-4">
           <div class="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
               <h3 class="text-base font-bold text-slate-900 flex items-center space-x-2">
@@ -1129,60 +1147,69 @@ export interface DetailItemRow {
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label for="cxp-amount-paid" class="block font-semibold text-slate-700 mb-1">Monto a Desembolsar ({{ paymentCurrency() }}) *</label>
-                <input 
-                  id="cxp-amount-paid"
-                  formControlName="amountPaid" 
-                  type="number" 
-                  step="0.01"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500 font-bold text-slate-800" />
-                <p class="mt-1 text-[10px] text-slate-500">
-                  Equivalente USD: {{ paymentAmountUsd() | number: '1.2-2' }} / VES: {{ paymentAmountVes() | number: '1.2-2' }}
-                </p>
+            <div class="space-y-2 rounded-2xl border border-amber-200 bg-amber-50/40 p-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-xs font-bold text-amber-950">Formas de pago ({{ paymentSplits().length }})</p>
+                  <p class="text-[10px] text-slate-500">Distribuye el pago entre uno o varios métodos.</p>
+                </div>
+                <button type="button" (click)="addPaymentSplitPayment()" class="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-white px-2 py-1 text-[10px] font-bold text-amber-700 hover:bg-amber-50">
+                  <mat-icon class="text-xs">add</mat-icon> Agregar método
+                </button>
               </div>
-
-              <div>
-                <label for="cxp-payment-method" class="block font-semibold text-slate-700 mb-1">Método de Pago *</label>
-                <select 
-                  id="cxp-payment-method"
-                  formControlName="paymentMethod" 
-                  (change)="onPaymentSettingsChange()"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-800">
-                  <option value="EFECTIVO_USD">Efectivo USD (Divisas)</option>
-                  <option value="EFECTIVO">Efectivo Bolívares (VES)</option>
-                  <option value="PAGO_MOVIL">Pago Móvil (VES)</option>
-                  <option value="PUNTO_VENTA_DEBITO">Punto de Venta Débito (VES)</option>
-                  <option value="TARJETA_CREDITO">Tarjeta de Crédito (VES)</option>
-                  <option value="TRANSFERENCIA">Transferencia Bancaria</option>
-                  <option value="ZELLE">Zelle / Wire (USD)</option>
-                  <option value="CRIPTO">Criptomonedas / USDT</option>
-                </select>
+              <div class="max-h-[40vh] space-y-2 overflow-y-auto overscroll-contain pr-1">
+              @for (split of paymentSplits(); track split.id) {
+                <div class="space-y-2 rounded-xl border border-slate-200 bg-white p-2.5">
+                  <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2">
+                    <select [id]="'cxp-method-' + split.id" [value]="split.method" (change)="updatePaymentSplitMethod(split.id, $any($event.target).value)" aria-label="Método de pago" class="min-w-0 rounded-lg border border-slate-200 px-2 py-1.5 text-xs text-slate-800">
+                      <option value="EFECTIVO_USD">Efectivo USD</option>
+                      <option value="EFECTIVO_EUR">Efectivo EUR</option>
+                      <option value="EFECTIVO">Efectivo VES</option>
+                      <option value="PAGO_MOVIL">Pago Móvil</option>
+                      <option value="PUNTO_VENTA_DEBITO">Punto de Venta Débito</option>
+                      <option value="TARJETA_CREDITO">Tarjeta de Crédito</option>
+                      <option value="TRANSFERENCIA">Transferencia Bancaria</option>
+                      <option value="ZELLE">Zelle / Wire</option>
+                      <option value="CRIPTO">Criptomonedas / USDT</option>
+                    </select>
+                    <span class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-center font-mono text-[11px] font-bold text-slate-700">{{ split.currency }}</span>
+                    @if (paymentSplits().length > 1) {
+                      <button type="button" (click)="removePaymentSplitPayment(split.id)" [attr.aria-label]="'Eliminar método ' + split.method" class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600">
+                        <mat-icon class="text-base">delete</mat-icon>
+                      </button>
+                    }
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input [id]="'cxp-amount-' + split.id" type="number" min="0.01" step="0.01" [value]="split.amount" (input)="updatePaymentSplitAmount(split.id, $any($event.target).value)" [attr.aria-label]="'Monto ' + split.currency" placeholder="Monto" class="w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs font-bold text-slate-800" />
+                    <select [id]="'cxp-bank-' + split.id" [value]="split.bankAccountId" (change)="updatePaymentSplitBank(split.id, $any($event.target).value)" aria-label="Cuenta bancaria emisora" class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs text-slate-800">
+                      @for (bank of stateService.bankAccounts(); track bank.id) {
+                        <option [value]="bank.id">{{ bank.accountName }} ({{ bank.currency }})</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="flex justify-end">
+                    <button type="button" (click)="setPaymentSplitExact(split.id)" class="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 hover:bg-amber-100">
+                      Pago exacto
+                    </button>
+                  </div>
+                  @if (requiresPaymentReference(split.method)) {
+                    <input [id]="'cxp-reference-' + split.id" type="text" maxlength="100" [value]="split.reference" (input)="updatePaymentSplitReference(split.id, $any($event.target).value)" placeholder="N.º de referencia / comprobante *" class="w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800" />
+                  }
+                  <p class="text-right text-[10px] text-slate-500">
+                    Equivale a \${{ convertCollectionAmount(split.amount, split.currency, 'USD') | number: '1.2-2' }} USD
+                  </p>
+                </div>
+              }
               </div>
-            </div>
-
-            <div>
-              <label for="cxp-bank-account-id" class="block font-semibold text-slate-700 mb-1">Cuenta Bancaria Emisora *</label>
-              <select 
-                id="cxp-bank-account-id"
-                formControlName="bankAccountId" 
-                (change)="onPaymentSettingsChange()"
-                class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-800">
-                @for (bank of stateService.bankAccounts(); track bank.id) {
-                  <option [value]="bank.id">{{ bank.accountName }} ({{ bank.currency }}) - Saldo: {{ bank.currency === 'VES' ? 'Bs. ' : '$' }}{{ bank.balance  | number: '1.2-2' }}</option>
-                }
-              </select>
-            </div>
-
-            <div>
-              <label for="cxp-reference-number" class="block font-semibold text-slate-700 mb-1">Nº Referencia / Transferencia *</label>
-              <input 
-                id="cxp-reference-number"
-                formControlName="referenceNumber" 
-                type="text" 
-                placeholder="Ej. OP-BANE-89012"
-                class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500 font-mono" />
+              <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 border-t border-amber-200 pt-2 text-[11px] font-bold text-slate-700">
+                <span>Total: \${{ paymentSplitTotalUsd() | number: '1.2-2' }} / Bs. {{ paymentSplitTotalVes() | number: '1.2-2' }}</span>
+                <span>Saldo: \${{ (selectedBill()?.balanceUsd || 0) | number: '1.2-2' }}</span>
+              </div>
+              @if (paymentSplitTotalUsd() > (selectedBill()?.balanceUsd || 0) + 0.01) {
+                <p class="text-[10px] font-semibold text-rose-600">El total del pago supera el saldo pendiente.</p>
+              } @else if (paymentSplits().some(split => split.amount < 0.01 || !split.bankAccountId || (requiresPaymentReference(split.method) && split.reference.trim().length < 3))) {
+                <p class="text-[10px] font-semibold text-rose-600">Completa cada monto, cuenta y referencia requerida para continuar.</p>
+              }
             </div>
 
             <div>
@@ -1206,7 +1233,7 @@ export interface DetailItemRow {
               <button 
                 id="btn-submit-cxp"
                 type="submit" 
-                [disabled]="paymentForm.invalid"
+                [disabled]="!canSubmitPayment()"
                 class="px-5 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white rounded-xl font-semibold shadow-md flex items-center space-x-1.5 transition-all">
                 <mat-icon class="text-base">check_circle</mat-icon>
                 <span>Confirmar Orden de Pago</span>
@@ -2544,10 +2571,14 @@ export default class TreasuryComponent {
   // Modales
   showCollectionModal = signal<boolean>(false);
   selectedCxc = signal<CustomerReceivableItem | null>(null);
+  collectionSplits = signal<TreasurySplitPayment[]>([]);
+  isSubmittingCollection = signal(false);
   selectedCxp = signal<PayableBill | null>(null);
 
   showPaymentModal = signal<boolean>(false);
   selectedBill = signal<PayableBill | null>(null);
+  paymentSplits = signal<TreasurySplitPayment[]>([]);
+  isSubmittingPayment = signal(false);
 
   showNewBillModal = signal<boolean>(false);
   showTransferModal = signal<boolean>(false);
@@ -2574,22 +2605,12 @@ export default class TreasuryComponent {
 
   // Formularios Reactivos
   collectionForm = this.fb.group({
-    amountPaid: [0, [Validators.required, Validators.min(0.01)]],
-    paymentMethod: ['TRANSFERENCIA' as PaymentMethod, Validators.required],
-    bankAccountId: ['', Validators.required],
-    referenceNumber: ['', [Validators.required, Validators.minLength(3)]],
     notes: ['']
   });
-  collectionCurrency = signal<CurrencyCode>('USD');
 
   paymentForm = this.fb.group({
-    amountPaid: [0, [Validators.required, Validators.min(0.01)]],
-    paymentMethod: ['TRANSFERENCIA' as PaymentMethod, Validators.required],
-    bankAccountId: ['', Validators.required],
-    referenceNumber: ['', [Validators.required, Validators.minLength(3)]],
     notes: ['']
   });
-  paymentCurrency = signal<CurrencyCode>('USD');
 
   newBillForm = this.fb.group({
     billNumber: ['', [Validators.required, Validators.minLength(3)]],
@@ -2697,65 +2718,131 @@ export default class TreasuryComponent {
   openCollectionModal(cxc: CustomerReceivableItem) {
     this.selectedCxc.set(cxc);
     const defaultBank = this.stateService.bankAccounts().find(b => b.isDefault) || this.stateService.bankAccounts()[0];
-    const currency = defaultBank?.currency || 'USD';
-    this.collectionCurrency.set(currency);
-    this.collectionForm.patchValue({
-      amountPaid: this.convertCollectionAmount(cxc.balanceUsd, 'USD', currency),
-      bankAccountId: defaultBank ? defaultBank.id : '',
-      paymentMethod: 'TRANSFERENCIA',
-      referenceNumber: '',
-      notes: `Cobro de Factura ${cxc.invoiceNumber}`
-    });
+    const bankAccountId = defaultBank?.id || '';
+    const currency = this.getCollectionCurrency('TRANSFERENCIA', bankAccountId);
+    this.collectionSplits.set([{
+      id: this.createSplitPaymentId(),
+      method: 'TRANSFERENCIA',
+      currency,
+      amount: this.convertCollectionAmount(cxc.balanceUsd, 'USD', currency),
+      bankAccountId,
+      reference: ''
+    }]);
+    this.collectionForm.reset({ notes: `Cobro de Factura ${cxc.invoiceNumber}` });
     this.showCollectionModal.set(true);
   }
 
-  onCollectionPaymentSettingsChange() {
-    const method = this.collectionForm.controls.paymentMethod.value;
-    const bankAccountId = this.collectionForm.controls.bankAccountId.value;
-    const nextCurrency = this.getCollectionCurrency(method, bankAccountId);
-    const previousCurrency = this.collectionCurrency();
+  addCollectionSplitPayment() {
+    const last = this.collectionSplits().at(-1);
+    const method: PaymentMethod = last?.currency === 'USD' ? 'PAGO_MOVIL' : 'EFECTIVO_USD';
+    const bankAccountId = last?.bankAccountId || this.stateService.bankAccounts().find(bank => bank.isDefault)?.id || '';
+    const currency = this.getCollectionCurrency(method, bankAccountId);
+    this.collectionSplits.update(splits => [...splits, {
+      id: this.createSplitPaymentId(),
+      method,
+      currency,
+      amount: 0,
+      bankAccountId,
+      reference: ''
+    }]);
+  }
 
-    if (nextCurrency !== previousCurrency) {
-      const enteredAmount = Number(this.collectionForm.controls.amountPaid.value) || 0;
-      const amountUsd = this.convertCollectionAmount(enteredAmount, previousCurrency, 'USD');
-      this.collectionForm.controls.amountPaid.setValue(this.convertCollectionAmount(amountUsd, 'USD', nextCurrency));
-      this.collectionCurrency.set(nextCurrency);
+  removeCollectionSplitPayment(id: string) {
+    if (this.collectionSplits().length > 1) {
+      this.collectionSplits.update(splits => splits.filter(split => split.id !== id));
     }
   }
 
-  collectionAmountUsd() {
-    const amount = Number(this.collectionForm.controls.amountPaid.value) || 0;
-    return this.convertCollectionAmount(amount, this.collectionCurrency(), 'USD');
+  updateCollectionSplitMethod(id: string, method: PaymentMethod) {
+    this.collectionSplits.update(splits => splits.map(split => {
+      if (split.id !== id) return split;
+      const currency = this.getCollectionCurrency(method, split.bankAccountId);
+      const amountUsd = this.convertCollectionAmount(split.amount, split.currency, 'USD');
+      return { ...split, method, currency, amount: this.convertCollectionAmount(amountUsd, 'USD', currency), reference: '' };
+    }));
   }
 
-  collectionAmountVes() {
-    const amount = Number(this.collectionForm.controls.amountPaid.value) || 0;
-    return this.convertCollectionAmount(amount, this.collectionCurrency(), 'VES');
+  updateCollectionSplitAmount(id: string, amount: string | number) {
+    this.collectionSplits.update(splits => splits.map(split => split.id === id
+      ? { ...split, amount: this.parseSplitAmount(amount) }
+      : split));
+  }
+
+  setCollectionSplitExact(id: string) {
+    const balanceUsd = this.selectedCxc()?.balanceUsd;
+    if (balanceUsd === undefined) return;
+    this.collectionSplits.update(splits => this.setSplitExactAmount(splits, id, balanceUsd));
+  }
+
+  updateCollectionSplitBank(id: string, bankAccountId: string) {
+    this.collectionSplits.update(splits => splits.map(split => {
+      if (split.id !== id) return split;
+      const currency = this.getCollectionCurrency(split.method, bankAccountId);
+      const amountUsd = this.convertCollectionAmount(split.amount, split.currency, 'USD');
+      return { ...split, bankAccountId, currency, amount: this.convertCollectionAmount(amountUsd, 'USD', currency) };
+    }));
+  }
+
+  updateCollectionSplitReference(id: string, reference: string) {
+    this.collectionSplits.update(splits => splits.map(split => split.id === id ? { ...split, reference } : split));
+  }
+
+  collectionSplitTotalUsd() {
+    return this.collectionSplits().reduce((total, split) => total + this.convertCollectionAmount(split.amount, split.currency, 'USD'), 0);
+  }
+
+  collectionSplitTotalVes() {
+    return this.collectionSplits().reduce((total, split) => total + this.convertCollectionAmount(split.amount, split.currency, 'VES'), 0);
+  }
+
+  canSubmitCollection() {
+    const selected = this.selectedCxc();
+    return !this.isSubmittingCollection()
+      && this.collectionForm.valid
+      && !!selected
+      && this.isValidSplitTotal(this.collectionSplits(), selected.balanceUsd);
   }
 
   closeCollectionModal() {
     this.showCollectionModal.set(false);
     this.selectedCxc.set(null);
+    this.collectionSplits.set([]);
   }
 
   async submitCollection() {
-    if (this.collectionForm.invalid || !this.selectedCxc()) return;
-    const val = this.collectionForm.value;
-    const amountUsd = this.collectionAmountUsd();
-    const amountVes = this.collectionAmountVes();
-    const res = await this.stateService.recordCxcCollectionFromApi({
-      invoiceId: this.selectedCxc()!.invoiceId,
-      amountUsd,
-      amountVes,
-      currencyPaid: this.collectionCurrency(),
-      paymentMethod: val.paymentMethod as PaymentMethod,
-      bankAccountId: val.bankAccountId!,
-      referenceNumber: val.referenceNumber!,
-      notes: val.notes || undefined
-    });
-
-    if (res.success) {
+    const selected = this.selectedCxc();
+    if (!selected || !this.canSubmitCollection()) return;
+    const splits = this.collectionSplits();
+    const notes = this.collectionForm.controls.notes.value || undefined;
+    this.isSubmittingCollection.set(true);
+    let completed = 0;
+    try {
+      for (let index = 0; index < splits.length; index++) {
+        const split = splits[index];
+        const res = await this.stateService.recordCxcCollectionFromApi({
+          invoiceId: selected.invoiceId,
+          amountUsd: this.convertCollectionAmount(split.amount, split.currency, 'USD'),
+          amountVes: this.convertCollectionAmount(split.amount, split.currency, 'VES'),
+          currencyPaid: split.currency,
+          paymentMethod: split.method,
+          bankAccountId: split.bankAccountId,
+          referenceNumber: split.reference.trim() || 'N/A',
+          notes
+        });
+        if (!res.success) {
+          if (completed > 0) {
+            this.collectionSplits.set(splits.slice(index));
+            const refreshed = this.stateService.customerReceivables().find(item => item.invoiceId === selected.invoiceId);
+            if (refreshed) this.selectedCxc.set(refreshed);
+            this.stateService.notify('warning', 'Cobro parcial registrado', `Se registraron ${completed} de ${splits.length} formas de pago. Revise las pendientes antes de continuar.`);
+          }
+          return;
+        }
+        completed++;
+      }
       this.closeCollectionModal();
+    } finally {
+      this.isSubmittingCollection.set(false);
     }
   }
 
@@ -2766,10 +2853,11 @@ export default class TreasuryComponent {
     if (method === 'EFECTIVO_USD' || method === 'ZELLE' || method === 'CRIPTO') {
       return 'USD';
     }
+    if (method === 'EFECTIVO_EUR') return 'EUR';
     return this.stateService.bankAccounts().find(bank => bank.id === bankAccountId)?.currency || 'USD';
   }
 
-  private convertCollectionAmount(amount: number, from: CurrencyCode, to: CurrencyCode): number {
+  convertCollectionAmount(amount: number, from: CurrencyCode, to: CurrencyCode): number {
     const { usdRate, eurRate } = this.stateService.bcvState();
     const safeUsdRate = Number(usdRate) > 0 ? Number(usdRate) : 1;
     const safeEurRate = Number(eurRate) > 0 ? Number(eurRate) : safeUsdRate;
@@ -2790,63 +2878,131 @@ export default class TreasuryComponent {
   openPaymentModal(bill: PayableBill) {
     this.selectedBill.set(bill);
     const defaultBank = this.stateService.bankAccounts().find(b => b.isDefault) || this.stateService.bankAccounts()[0];
-    const currency = this.getPaymentCurrency('TRANSFERENCIA', defaultBank?.id || '');
-    this.paymentCurrency.set(currency);
-    this.paymentForm.patchValue({
-      amountPaid: this.convertCollectionAmount(bill.balanceUsd, 'USD', currency),
-      bankAccountId: defaultBank ? defaultBank.id : '',
-      paymentMethod: 'TRANSFERENCIA',
-      referenceNumber: '',
-      notes: `Pago a Factura Proveedor ${bill.billNumber}`
-    });
+    const bankAccountId = defaultBank?.id || '';
+    const currency = this.getPaymentCurrency('TRANSFERENCIA', bankAccountId);
+    this.paymentSplits.set([{
+      id: this.createSplitPaymentId(),
+      method: 'TRANSFERENCIA',
+      currency,
+      amount: this.convertCollectionAmount(bill.balanceUsd, 'USD', currency),
+      bankAccountId,
+      reference: ''
+    }]);
+    this.paymentForm.reset({ notes: `Pago a Factura Proveedor ${bill.billNumber}` });
     this.showPaymentModal.set(true);
   }
 
-  onPaymentSettingsChange() {
-    const method = this.paymentForm.controls.paymentMethod.value;
-    const bankAccountId = this.paymentForm.controls.bankAccountId.value;
-    const nextCurrency = this.getPaymentCurrency(method, bankAccountId);
-    const previousCurrency = this.paymentCurrency();
+  addPaymentSplitPayment() {
+    const last = this.paymentSplits().at(-1);
+    const method: PaymentMethod = last?.currency === 'USD' ? 'PAGO_MOVIL' : 'EFECTIVO_USD';
+    const bankAccountId = last?.bankAccountId || this.stateService.bankAccounts().find(bank => bank.isDefault)?.id || '';
+    const currency = this.getPaymentCurrency(method, bankAccountId);
+    this.paymentSplits.update(splits => [...splits, {
+      id: this.createSplitPaymentId(),
+      method,
+      currency,
+      amount: 0,
+      bankAccountId,
+      reference: ''
+    }]);
+  }
 
-    if (nextCurrency !== previousCurrency) {
-      const enteredAmount = Number(this.paymentForm.controls.amountPaid.value) || 0;
-      const amountUsd = this.convertCollectionAmount(enteredAmount, previousCurrency, 'USD');
-      this.paymentForm.controls.amountPaid.setValue(this.convertCollectionAmount(amountUsd, 'USD', nextCurrency));
-      this.paymentCurrency.set(nextCurrency);
+  removePaymentSplitPayment(id: string) {
+    if (this.paymentSplits().length > 1) {
+      this.paymentSplits.update(splits => splits.filter(split => split.id !== id));
     }
   }
 
-  paymentAmountUsd() {
-    const amount = Number(this.paymentForm.controls.amountPaid.value) || 0;
-    return this.convertCollectionAmount(amount, this.paymentCurrency(), 'USD');
+  updatePaymentSplitMethod(id: string, method: PaymentMethod) {
+    this.paymentSplits.update(splits => splits.map(split => {
+      if (split.id !== id) return split;
+      const currency = this.getPaymentCurrency(method, split.bankAccountId);
+      const amountUsd = this.convertCollectionAmount(split.amount, split.currency, 'USD');
+      return { ...split, method, currency, amount: this.convertCollectionAmount(amountUsd, 'USD', currency), reference: '' };
+    }));
   }
 
-  paymentAmountVes() {
-    const amount = Number(this.paymentForm.controls.amountPaid.value) || 0;
-    return this.convertCollectionAmount(amount, this.paymentCurrency(), 'VES');
+  updatePaymentSplitAmount(id: string, amount: string | number) {
+    this.paymentSplits.update(splits => splits.map(split => split.id === id
+      ? { ...split, amount: this.parseSplitAmount(amount) }
+      : split));
+  }
+
+  setPaymentSplitExact(id: string) {
+    const balanceUsd = this.selectedBill()?.balanceUsd;
+    if (balanceUsd === undefined) return;
+    this.paymentSplits.update(splits => this.setSplitExactAmount(splits, id, balanceUsd));
+  }
+
+  updatePaymentSplitBank(id: string, bankAccountId: string) {
+    this.paymentSplits.update(splits => splits.map(split => {
+      if (split.id !== id) return split;
+      const currency = this.getPaymentCurrency(split.method, bankAccountId);
+      const amountUsd = this.convertCollectionAmount(split.amount, split.currency, 'USD');
+      return { ...split, bankAccountId, currency, amount: this.convertCollectionAmount(amountUsd, 'USD', currency) };
+    }));
+  }
+
+  updatePaymentSplitReference(id: string, reference: string) {
+    this.paymentSplits.update(splits => splits.map(split => split.id === id ? { ...split, reference } : split));
+  }
+
+  paymentSplitTotalUsd() {
+    return this.paymentSplits().reduce((total, split) => total + this.convertCollectionAmount(split.amount, split.currency, 'USD'), 0);
+  }
+
+  paymentSplitTotalVes() {
+    return this.paymentSplits().reduce((total, split) => total + this.convertCollectionAmount(split.amount, split.currency, 'VES'), 0);
+  }
+
+  canSubmitPayment() {
+    const selected = this.selectedBill();
+    return !this.isSubmittingPayment()
+      && this.paymentForm.valid
+      && !!selected
+      && this.isValidSplitTotal(this.paymentSplits(), selected.balanceUsd);
   }
 
   closePaymentModal() {
     this.showPaymentModal.set(false);
     this.selectedBill.set(null);
+    this.paymentSplits.set([]);
   }
 
   async submitPayment() {
-    if (this.paymentForm.invalid || !this.selectedBill()) return;
-    const val = this.paymentForm.value;
-    const res = await this.stateService.recordCxpPaymentFromApi({
-      payableBillId: this.selectedBill()!.id,
-      amountUsd: this.paymentAmountUsd(),
-      amountVes: this.paymentAmountVes(),
-      currencyPaid: this.paymentCurrency(),
-      paymentMethod: val.paymentMethod as PaymentMethod,
-      bankAccountId: val.bankAccountId!,
-      referenceNumber: val.referenceNumber!,
-      notes: val.notes || undefined
-    });
-
-    if (res.success) {
+    const selected = this.selectedBill();
+    if (!selected || !this.canSubmitPayment()) return;
+    const splits = this.paymentSplits();
+    const notes = this.paymentForm.controls.notes.value || undefined;
+    this.isSubmittingPayment.set(true);
+    let completed = 0;
+    try {
+      for (let index = 0; index < splits.length; index++) {
+        const split = splits[index];
+        const res = await this.stateService.recordCxpPaymentFromApi({
+          payableBillId: selected.id,
+          amountUsd: this.convertCollectionAmount(split.amount, split.currency, 'USD'),
+          amountVes: this.convertCollectionAmount(split.amount, split.currency, 'VES'),
+          currencyPaid: split.currency,
+          paymentMethod: split.method,
+          bankAccountId: split.bankAccountId,
+          referenceNumber: split.reference.trim() || 'N/A',
+          notes
+        });
+        if (!res.success) {
+          if (completed > 0) {
+            this.paymentSplits.set(splits.slice(index));
+            const refreshed = this.stateService.payableBills().find(item => item.id === selected.id);
+            if (refreshed) this.selectedBill.set(refreshed);
+            this.stateService.notify('warning', 'Pago parcial registrado', `Se registraron ${completed} de ${splits.length} formas de pago. Revise las pendientes antes de continuar.`);
+          }
+          return;
+        }
+        completed++;
+      }
       this.closePaymentModal();
+    } finally {
+      this.isSubmittingPayment.set(false);
     }
   }
 
@@ -2857,7 +3013,52 @@ export default class TreasuryComponent {
     if (method === 'EFECTIVO_USD' || method === 'ZELLE' || method === 'CRIPTO') {
       return 'USD';
     }
+    if (method === 'EFECTIVO_EUR') return 'EUR';
     return this.stateService.bankAccounts().find(bank => bank.id === bankAccountId)?.currency || 'USD';
+  }
+
+  private createSplitPaymentId() {
+    return `treasury-split-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  private parseSplitAmount(value: string | number) {
+    const amount = typeof value === 'number' ? value : Number(value);
+    return Number.isFinite(amount) && amount > 0 ? Number(amount.toFixed(2)) : 0;
+  }
+
+  private setSplitExactAmount(splits: TreasurySplitPayment[], id: string, balanceUsd: number) {
+    const currentSplit = splits.find(split => split.id === id);
+    if (!currentSplit) return splits;
+
+    const otherPaymentsUsd = splits.reduce((total, split) => split.id === id
+      ? total
+      : total + this.convertCollectionAmount(split.amount, split.currency, 'USD'), 0);
+    const remainingUsd = Math.max(0, balanceUsd - otherPaymentsUsd);
+    const amount = this.convertCollectionAmount(remainingUsd, 'USD', currentSplit.currency);
+    return splits.map(split => split.id === id ? { ...split, amount } : split);
+  }
+
+  private isValidSplitTotal(splits: TreasurySplitPayment[], balanceUsd: number) {
+    if (splits.length === 0 || !splits.every(split =>
+      split.amount >= 0.01
+      && !!split.bankAccountId
+      && (!this.requiresPaymentReference(split.method) || split.reference.trim().length >= 3)
+    )) return false;
+
+    const totalUsd = splits.reduce(
+      (total, split) => total + this.convertCollectionAmount(split.amount, split.currency, 'USD'),
+      0
+    );
+    return totalUsd > 0 && totalUsd <= balanceUsd + 0.01;
+  }
+
+  requiresPaymentReference(method: PaymentMethod) {
+    return method === 'PAGO_MOVIL'
+      || method === 'PUNTO_VENTA_DEBITO'
+      || method === 'TARJETA_CREDITO'
+      || method === 'TRANSFERENCIA'
+      || method === 'ZELLE'
+      || method === 'CRIPTO';
   }
 
   // New Bill Handlers
